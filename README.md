@@ -1,0 +1,134 @@
+# Koa
+
+Apprendre le ukulélé avec de vraies chansons. Site web installable (PWA), utilisable hors ligne, sans compte ni serveur.
+
+- **Accords** : 192 accords (12 fondamentales × 16 couleurs), dessinés en SVG comme dans une vieille méthode imprimée. Au clic, l'accord est joué corde par corde puis gratté (synthèse Karplus-Strong, aucun fichier audio). Mode gaucher, Sol grave, vue « main ».
+- **Chansons** : 8 chansons du domaine public au format ChordPro, classées par difficulté. Import de tes propres chansons (texte collé ou fichier `.cho`).
+- **Lecteur** : accords au-dessus des syllabes, défilement au tempo, accord en cours et suivant en grand, compte à rebours avant chaque changement, tempo de 40 % à 100 %, boucle sur un passage, transposition avec suggestion de la tonalité la plus facile, écran « Ce qu'il te faut », écran maintenu allumé (Wake Lock).
+- **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
+- **Outils** : accordeur au micro (autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
+- **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
+- **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
+
+Lighthouse (mobile, build de production) : 95 à 100 en performance, 100 en accessibilité, bonnes pratiques et SEO, sur les 8 pages.
+
+## Démarrer
+
+Il faut Node.js 20 ou plus récent.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+```bash
+npm run build      # vérification TypeScript (svelte-check) puis build dans dist/
+npm run preview    # sert dist/ sur http://localhost:4173, service worker compris
+```
+
+Le service worker n'est actif qu'en build de production (`npm run build` puis `npm run preview`), pas en `npm run dev`.
+
+## Déployer
+
+### Netlify
+
+1. Pousse le dossier sur GitHub, GitLab ou Bitbucket.
+2. Sur Netlify : **Add new site → Import an existing project**, choisis le dépôt.
+3. Les réglages sont lus dans `netlify.toml` (commande `npm run build`, dossier `dist`, redirections et en-têtes). Clique sur **Deploy**.
+
+Sans dépôt : `npm run build`, puis glisse le dossier `dist/` sur https://app.netlify.com/drop. Le fichier `public/_redirects` (copié dans `dist/`) garde les adresses comme `/chansons` valides au rechargement.
+
+### Vercel
+
+1. Sur Vercel : **Add New → Project**, importe le dépôt.
+2. Framework : *Vite* (détecté). Les réglages sont dans `vercel.json`. Clique sur **Deploy**.
+
+En ligne de commande : `npx vercel` puis `npx vercel --prod`.
+
+### GitHub Pages (dans un sous-dossier)
+
+Koa peut vivre dans un sous-dossier grâce à la variable `BASE` :
+
+```bash
+npm run build:gh   # BASE=/koa/ et copie index.html en 404.html
+```
+
+Publie ensuite le contenu de `dist/` dans un dépôt nommé `koa` (branche `main` ou `gh-pages`), puis active **Settings → Pages**. Le site sera sur `https://<compte>.github.io/koa/`. Pour un autre nom de dépôt, change `/koa/` dans le script `build:gh` du `package.json`. Sous Windows, lance plutôt `set BASE=/koa/&& npx vite build` puis copie `dist/index.html` en `dist/404.html`.
+
+## Structure
+
+```
+koa/
+├── index.html                 page unique, thème appliqué avant l'affichage
+├── vite.config.ts             Vite, Svelte, PWA (manifest + Workbox), préchargement des polices
+├── netlify.toml / vercel.json déploiement
+├── public/                    favicon.svg, icônes PNG (192, 512, maskable), robots.txt, _redirects
+├── scripts/                   SVG sources des icônes + icons.mjs pour les régénérer
+└── src/
+    ├── main.ts / App.svelte   point d'entrée, en-tête, routeur, mises à jour du service worker
+    ├── styles/                fonts.css (woff2 auto-hébergés), base.css (thèmes en variables)
+    ├── lib/
+    │   ├── theory.ts          notes, accords, doigtés (livre + recherche automatique), transposition
+    │   ├── chordpro.ts        lecture du ChordPro, minutage, difficulté, tonalité la plus facile
+    │   ├── audio.ts           Karplus-Strong, grattage, clics, métronome planifié
+    │   ├── pitch.ts           détection de hauteur par autocorrélation
+    │   ├── db.ts              IndexedDB (réglages, progression, chansons importées)
+    │   ├── stores.ts          état partagé, thème, chemin de progression
+    │   └── router.ts          routeur sans dépendance, compatible sous-dossier
+    ├── components/            ChordDiagram, HandView, SongPlayer, Tuner, MetronomeTool,
+    │                          Fretboard, Scribble (annotations tracées), InstallPrompt
+    ├── pages/                 Home, Chords, Songs, SongPage, Exercises, Tools, Progress, Settings
+    └── songs/                 les 8 chansons .cho
+```
+
+## Les chansons
+
+| Chanson | Origine | Accords |
+|---|---|---|
+| Au clair de la lune | Traditionnel français | C G7 |
+| Frère Jacques | Traditionnel français | C G7 |
+| Clementine | Percy Montrose, 1884 | C G7 |
+| Aloha ʻOe | Liliʻuokalani, 1878 | C F G7 |
+| Oh! Susanna | Stephen Foster, 1848 | C G7 F |
+| À la claire fontaine | Traditionnel français | C G7 F |
+| Amazing Grace | John Newton, 1779 | C C7 F G7 |
+| When the Saints Go Marching In | Traditionnel | C G7 C7 F |
+
+Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
+
+### Écrire une chanson en ChordPro
+
+```
+{title: Ma chanson}
+{artist: Moi}
+{key: C}
+{tempo: 90}
+{time: 4/4}
+{x_strum: ↓ ↓↑ ↑↓↑}
+
+{start_of_verse: Couplet 1}
+[C]Une ligne de pa[G7]roles,
+[F]les accords entre cro[C]chets.
+
+{start_of_chorus}
+[C:2]Deux temps, [G7:2]deux temps.
+{end_of_chorus}
+```
+
+- `[C]` dure **une mesure** par défaut ; `[C:2]` dure **2 temps**. C'est ce qui permet au lecteur de défiler au bon tempo.
+- Directives reconnues : `title` (`t`), `subtitle` (`st`), `artist`, `key`, `tempo`, `time`, `comment` (`c`), `start_of_chorus` / `end_of_chorus` (`soc` / `eoc`), `start_of_verse` (`sov`), et les extensions `x_strum` (rythme conseillé) et `x_note` (conseil affiché avant la chanson).
+- Pour ajouter une chanson au livre, dépose un fichier `.cho` dans `src/songs/`. Elle apparaît dans la bibliothèque et sur le chemin de progression, triée par difficulté.
+
+## Notes techniques
+
+- **Doigtés** : les accords courants viennent d'une table « comme dans les méthodes » ; les autres sont trouvés par une recherche sur le manche (écart de 4 cases au plus, notes obligatoires présentes, doigts attribués automatiquement, barré détecté). Les 192 doigtés ont été vérifiés note par note.
+- **Difficulté d'une chanson** : nombre d'accords, accord le plus dur, vitesse des changements (en secondes et par mesure), densité du rythme, mesure à 3 temps.
+- **Son** : chaque note est une ligne à retard amortie excitée par un bruit adouci (Karplus-Strong avec interpolation pour la justesse), mise en cache par hauteur.
+- **Métronome et lecteur** : un minuteur court planifie les clics 120 ms à l'avance sur `AudioContext.currentTime` ; l'affichage lit la même horloge dans `requestAnimationFrame`.
+- **Hors ligne** : Workbox met en cache l'appli, les polices, les icônes et les chansons dès la première visite. Les chansons importées, la progression et les records sont dans IndexedDB.
+- **Accessibilité** : navigation clavier complète, lien d'évitement, `aria-label` descriptifs sur chaque diagramme (« Do majeur : annulaire case 3 corde La. À vide : Sol, Do, Mi. »), contrastes AA dans les trois thèmes, `prefers-reduced-motion` respecté. Espace lance ou arrête le lecteur ; pendant le changement éclair, Espace compte un changement.
+- **Polices** : Fraunces (titres), IBM Plex Sans (texte), IBM Plex Mono (accords, tempos), en woff2 latin auto-hébergés, `font-display: swap`, les deux du premier écran préchargées.
+
+## Navigateurs
+
+Chrome, Edge, Firefox et Safari récents. L'accordeur demande l'accès au micro (HTTPS obligatoire, `localhost` accepté). Le maintien de l'écran allumé n'existe pas sur tous les navigateurs ; le lecteur fonctionne sans.

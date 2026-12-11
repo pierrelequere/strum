@@ -1,0 +1,171 @@
+<script lang="ts">
+  import { onMount, type Component } from 'svelte';
+  import { route, linkHandler, href } from './lib/router';
+  import { theme } from './lib/stores';
+  import InstallPrompt from './components/InstallPrompt.svelte';
+  import Home from './pages/Home.svelte';
+  import Chords from './pages/Chords.svelte';
+  import Songs from './pages/Songs.svelte';
+  import SongPage from './pages/SongPage.svelte';
+  import Exercises from './pages/Exercises.svelte';
+  import Tools from './pages/Tools.svelte';
+  import Progress from './pages/Progress.svelte';
+  import Settings from './pages/Settings.svelte';
+  import NotFound from './pages/NotFound.svelte';
+
+  // Toutes les pages dans un seul paquet (~70 Ko compressés) : pas d'attente entre deux pages.
+  const pages: Record<string, Component<any>> = {
+    home: Home,
+    accords: Chords,
+    chansons: Songs,
+    chanson: SongPage,
+    exercices: Exercises,
+    outils: Tools,
+    progres: Progress,
+    reglages: Settings,
+    notfound: NotFound,
+  };
+  const nav = [
+    { name: 'accords', path: '/accords', label: 'Accords' },
+    { name: 'chansons', path: '/chansons', label: 'Chansons' },
+    { name: 'exercices', path: '/exercices', label: 'Exercices' },
+    { name: 'outils', path: '/outils', label: 'Outils' },
+    { name: 'progres', path: '/progres', label: 'Progrès' },
+    { name: 'reglages', path: '/reglages', label: 'Réglages' }
+  ];
+  const titles: Record<string, string> = {
+    home: 'Koa — le ukulélé, chanson après chanson',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', exercices: 'Exercices · Koa',
+    outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
+  };
+
+  const Page = $derived(pages[$route.name]);
+  $effect(() => {
+    document.title = titles[$route.name];
+  });
+
+  let main: HTMLElement;
+  let first = true;
+  $effect(() => {
+    $route;
+    if (first) { first = false; return; }
+    // Après une navigation, le focus va au contenu (lecteurs d'écran, clavier).
+    queueMicrotask(() => main?.focus({ preventScroll: true }));
+  });
+
+  // Mise à jour du service worker : on prévient, on ne force pas.
+  let needRefresh = $state(false);
+  let offlineReady = $state(false);
+  let updateSW: ((reload?: boolean) => Promise<void>) | null = null;
+  onMount(async () => {
+    $theme;
+    if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
+      const { registerSW } = await import('virtual:pwa-register');
+      updateSW = registerSW({
+        onNeedRefresh: () => (needRefresh = true),
+        onOfflineReady: () => {
+          offlineReady = true;
+          setTimeout(() => (offlineReady = false), 6000);
+        }
+      });
+    }
+  });
+</script>
+
+<svelte:window onclick={linkHandler} />
+
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+
+<header class="top">
+  <div class="bar">
+    <a class="brand" href={href('/')} aria-label="Koa, accueil">
+      <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+        <circle cx="14" cy="15" r="7.5" fill="none" stroke="var(--wood)" stroke-width="2.2" />
+        <path d="M11 3v22M13 3v22M15 3v22M17 3v22" stroke="currentColor" stroke-width="0.9" />
+      </svg>
+      <span>Koa</span>
+    </a>
+    <nav aria-label="Principale">
+      <ul>
+        {#each nav as n}
+          <li>
+            <a href={href(n.path)} aria-current={$route.name === n.name || ($route.name === 'chanson' && n.name === 'chansons') ? 'page' : undefined}>{n.label}</a>
+          </li>
+        {/each}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="contenu" tabindex="-1" bind:this={main}>
+  {#key $route.path}
+    <Page />
+  {/key}
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p class="small muted">Koa · fait à la main · fonctionne sans compte et hors ligne. Les chansons proposées sont du domaine public.</p>
+    <InstallPrompt />
+  </div>
+</footer>
+
+{#if needRefresh}
+  <div class="toast" role="status">
+    <span>Une nouvelle version de Koa est prête.</span>
+    <button class="btn" onclick={() => updateSW?.(true)}>Recharger</button>
+    <button class="btn-quiet" onclick={() => (needRefresh = false)}>Plus tard</button>
+  </div>
+{:else if offlineReady}
+  <div class="toast" role="status"><span>Koa est prêt à fonctionner hors ligne.</span></div>
+{/if}
+
+<style>
+  .top {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+    backdrop-filter: saturate(1.1);
+    border-bottom: 1px solid var(--rule-strong);
+  }
+  .bar {
+    max-width: 1160px; margin: 0 auto; padding: 0 var(--gutter);
+    display: flex; align-items: center; gap: 1.5rem; min-height: 56px;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    font: 500 1.5rem/1 var(--serif); font-variation-settings: 'opsz' 72;
+    color: var(--ink); text-decoration: none; min-height: 44px; flex: none;
+  }
+  nav { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  ul { list-style: none; margin: 0; padding: 0 1.5rem 0 0; display: flex; gap: 0.2rem; justify-content: flex-end; }
+  li { flex: none; }
+  nav a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.6rem;
+    color: var(--ink-2); text-decoration: none; font-size: var(--step--1); position: relative;
+    transition: color var(--fast) var(--ease);
+  }
+  nav a:hover { color: var(--ink); }
+  nav a[aria-current='page'] { color: var(--ink); }
+  nav a[aria-current='page']::after {
+    content: ''; position: absolute; left: 0.6rem; right: 0.6rem; bottom: 8px; height: 1px; background: var(--ink);
+  }
+  @media (max-width: 720px) {
+    ul { justify-content: flex-start; }
+    nav { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  }
+  main { outline: none; min-height: 70vh; }
+  .foot { border-top: 1px solid var(--rule); }
+  .foot-in {
+    max-width: 1160px; margin: 0 auto; padding: 1.5rem var(--gutter) 2.5rem;
+    display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 90;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--rule-strong);
+    padding: 0.6rem 0.75rem 0.6rem 1rem; max-width: calc(100vw - 2rem);
+    animation: rise var(--mid) var(--ease);
+  }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+</style>

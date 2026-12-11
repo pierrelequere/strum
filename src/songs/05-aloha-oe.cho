@@ -1,0 +1,21 @@
+{title: Aloha ʻOe}
+{artist: Liliʻuokalani (1878)}
+{key: C}
+{tempo: 76}
+{time: 4/4}
+{x_strum: ↓ ↓↑ ↑↓↑}
+{x_note: La chanson du ukulélé par excellence. Joue doux, laisse traîner les fins de phrase.}
+
+{start_of_verse: Couplet}
+[C:8]Haʻaheo ka ua i nā [F:8]pali,
+[C:8]Ke nihi aʻela i ka na[G7:8]hele,
+[C:8]E hahai ana paha i ka [F:8]liko,
+[C:4]Pua ʻāhihi [G7:4]lehua o [C:8]uka.
+
+{start_of_chorus: Hui (refrain)}
+[C:8]Aloha ʻoe, a[G7:8]loha ʻoe,
+[G7:8]E ke onaona noho i ka [C:8]lipo,
+[C:8]One fond em[F:8]brace,
+A [C:4]hoʻi aʻe [G7:4]au,
+[G7:4]Until we meet a[C:12]gain.
+{end_of_chorus}

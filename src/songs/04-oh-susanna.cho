@@ -1,0 +1,25 @@
+{title: Oh! Susanna}
+{artist: Stephen Foster (1848)}
+{key: C}
+{tempo: 108}
+{time: 4/4}
+{x_strum: ↓ ↓↑ ↓ ↓↑}
+{x_note: Les changements tombent juste avant le mot. Anticipe d'un demi-temps.}
+
+{start_of_verse: Couplet 1}
+I [C:8]come from Alabama with my [G7:8]banjo on my knee,
+I'm [C:8]going to Louisiana, my [G7:4]true love for to [C:4]see.
+
+{start_of_chorus}
+[F:8]Oh, Susanna, oh [C:4]don't you cry for [G7:4]me,
+For I [C:8]come from Alabama with my [G7:4]banjo on my [C:4]knee.
+{end_of_chorus}
+
+{start_of_verse: Couplet 2}
+It [C:8]rained all night the day I left, the [G7:8]weather it was dry,
+The [C:8]sun so hot I froze to death, Su[G7:4]sanna, don't you [C:4]cry.
+
+{start_of_chorus}
+[F:8]Oh, Susanna, oh [C:4]don't you cry for [G7:4]me,
+For I [C:8]come from Alabama with my [G7:4]banjo on my [C:4]knee.
+{end_of_chorus}

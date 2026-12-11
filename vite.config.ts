@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import { alphaTab } from '@coderline/alphatab-vite';
 import type { Plugin } from 'vite';
 
 // Précharge les deux polices du premier écran : moins d'attente, moins de sauts de mise en page.
@@ -31,6 +32,7 @@ export default defineConfig({
   base,
   plugins: [
     svelte(),
+    alphaTab(),
     preloadFonts(),
     VitePWA({
       registerType: 'prompt',
@@ -61,11 +63,13 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,cho,webmanifest,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,cho,webmanifest,json,sf2}'],
+        globIgnores: ['**/font/Bravura.svg', '**/soundfont/sonivox.sf3'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true
       }
     })
   ],
-  build: { target: 'es2020', cssMinify: true }
+  build: { target: 'es2020', cssMinify: true, chunkSizeWarningLimit: 1600 }
 });

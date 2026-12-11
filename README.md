@@ -99,6 +99,16 @@ koa/
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
 
+### Partitions : le moteur alphaTab (l'équivalent de TuxGuitar dans le navigateur)
+
+Le Studio affiche et joue des partitions grâce à [alphaTab](https://alphatab.net), un moteur open source (licence MPL-2.0) chargé seulement quand on en a besoin (environ 325 Ko compressés) :
+
+- **Onglet « Partition »** d'une composition : `src/lib/alphatex.ts` convertit la composition en alphaTex ; alphaTab affiche portée + tablature, les noms d'accords et les parties, et la joue (vitesse, métronome, décompte, boucle, curseur, clic sur une note pour y démarrer).
+- **Fichiers de partition** : ouvre un fichier Guitar Pro (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`) ou MusicXML (`.xml`, `.musicxml`, `.mxl`). TuxGuitar exporte dans ces formats (Fichier › Exporter). Le fichier est lu dans le navigateur et gardé dans IndexedDB (`src/lib/scores.ts`) : il n'est envoyé nulle part, et Koa ne propose pas de le partager.
+- Le plugin `@coderline/alphatab-vite` copie la police Bravura et la SoundFont SONiVOX dans `public/font/` et `public/soundfont/` (ignorés par git) ; le service worker les met en cache pour jouer hors ligne (le premier chargement complet fait environ 3,6 Mo, en arrière-plan).
+
+Crédits : alphaTab (MPL-2.0, CoderLine), police Bravura (SIL Open Font License), SoundFont SONiVOX EAS (Apache 2.0).
+
 ### Le catalogue : 2 391 chansons, sans paroles
 
 `/catalogue` permet de chercher parmi 2 391 chansons (titre, artiste, année). Koa n'affiche et ne stocke aucune parole : chaque chanson renvoie, dans un nouvel onglet, vers Paroles.net, Genius et Musixmatch (sites sous licence), et vers une recherche d'écoute. Si Koa a une grille d'accords pour la chanson, un bouton y mène ; « Préparer dans le Studio » ouvre une composition vierge avec le titre déjà rempli.

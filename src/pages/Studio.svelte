@@ -2,6 +2,9 @@
   import { onDestroy, untrack } from 'svelte';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import TabEditor from '../components/TabEditor.svelte';
+  import ScoreView, { type ScoreSource } from '../components/ScoreView.svelte';
+  import { compositionToTex } from '../lib/alphatex';
+  import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, ACCEPTED, type ScoreFile } from '../lib/scores';
   import { Metronome, playNote, strumAt } from '../lib/audio';
   import { chordShape, chordFrName, parseChord, shapeMidis, type Instrument } from '../lib/theory';
   import { prefs, importSong, removeSong, allSongs, songsReady } from '../lib/stores';
@@ -24,6 +27,32 @@
   let comp = $state<Composition | null>(null);
   let sel = $state<{ section: number; row: number; bar: number } | null>(null);
   let confirmDelete = $state(false);
+  let view = $state<'edit' | 'score'>('edit');
+  let file = $state<{ entry: ScoreFile; data: ArrayBuffer } | null>(null);
+  let fileError = $state('');
+  let fileDelete = $state<string | null>(null);
+  void scoresReady;
+  const texSource = $derived<ScoreSource | null>(comp && view === 'score' ? { kind: 'tex', text: compositionToTex(comp, $prefs.lowG) } : null);
+
+  async function onFile(e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    (e.currentTarget as HTMLInputElement).value = '';
+    if (!f) return;
+    fileError = '';
+    try {
+      const entry = await addScoreFile(f);
+      await openFile(entry);
+    } catch (err) {
+      fileError = err instanceof Error ? err.message : 'Fichier illisible.';
+    }
+  }
+  async function openFile(entry: ScoreFile) {
+    stop();
+    const data = await readScoreFile(entry.id);
+    if (!data) { fileError = 'Fichier introuvable sur cet appareil.'; return; }
+    comp = null;
+    file = { entry, data };
+  }
   let msg = $state('');
 
   const COMMON: Record<Instrument, string[]> = {
@@ -33,6 +62,8 @@
 
   function open(c: Composition) {
     stop();
+    file = null;
+    view = 'edit';
     comp = JSON.parse(JSON.stringify(c));
     sel = null;
     confirmDelete = false;
@@ -252,9 +283,52 @@
         {/if}
       {/if}
       <p class="small muted note">Tes compositions sont enregistrées sur cet appareil. Pense à les télécharger pour les garder ailleurs.</p>
+
+      <h2 class="files-title">Fichiers de partition</h2>
+      <label class="btn-quiet filepick">
+        Ouvrir un fichier
+        <input type="file" accept={ACCEPTED} onchange={onFile} />
+      </label>
+      <p class="small muted">Guitar Pro (.gp, .gp3, .gp4, .gp5, .gpx) ou MusicXML. Depuis TuxGuitar : Fichier › Exporter en .gp5 ou MusicXML.</p>
+      {#if fileError}<p class="small warn" role="alert">{fileError}</p>{/if}
+      {#if $scoreFiles.length}
+        <ul>
+          {#each $scoreFiles as f (f.id)}
+            <li class="fileitem">
+              <button class="item" aria-current={file?.entry.id === f.id} onclick={() => openFile(f)}>
+                <span class="t">{f.name.replace(/\.[^.]+$/, '')}</span>
+                <span class="small muted">{f.name.split('.').pop()?.toUpperCase()} · {Math.max(1, Math.round(f.size / 1024))} Ko</span>
+              </button>
+              {#if fileDelete === f.id}
+                <span class="row small"><button class="mini" onclick={() => { removeScoreFile(f.id); if (file?.entry.id === f.id) file = null; fileDelete = null; }}>Retirer</button><button class="mini" onclick={() => (fileDelete = null)}>Garder</button></span>
+              {:else}
+                <button class="mini del" onclick={() => (fileDelete = f.id)} aria-label="Retirer {f.name}">×</button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </aside>
 
-    {#if comp}
+    {#if file}
+      <section class="editor" aria-label="Partition">
+        <h2 class="fname">{file.entry.name}</h2>
+        <p class="small muted">Ce fichier reste sur ton appareil. Koa ne l'envoie nulle part et ne permet pas de le partager.</p>
+        {#key file.entry.id}
+          <ScoreView source={{ kind: 'file', data: file.data, name: file.entry.name }} />
+        {/key}
+      </section>
+    {:else if comp}
+      <div class="main">
+      <div class="views" role="tablist" aria-label="Affichage de la composition">
+        <button role="tab" class="chip" aria-selected={view === 'edit'} onclick={() => (view = 'edit')}>Éditer</button>
+        <button role="tab" class="chip" aria-selected={view === 'score'} onclick={() => { stop(); view = 'score'; }}>Partition</button>
+      </div>
+      {#if view === 'score' && texSource}
+      <section class="editor" aria-label="Partition de la composition">
+        <ScoreView source={texSource} />
+      </section>
+      {:else}
       <section class="editor" aria-label="Éditeur">
         <div class="meta">
           <label class="f wide">
@@ -387,6 +461,8 @@
           </div>
         </section>
       </section>
+      {/if}
+      </div>
     {:else}
       <section class="empty">
         <p class="hand big">choisis une composition, ou commence-en une</p>
@@ -395,7 +471,7 @@
   </div>
 </div>
 
-{#if comp}
+{#if comp && !file && view === 'edit'}
   <div class="player" role="toolbar" aria-label="Lecture de la composition">
     <button class="btn" onclick={() => (playing ? stop() : start())} aria-pressed={playing}>{playing ? 'Arrêter' : 'Écouter'}</button>
     <label class="tempo">
@@ -466,6 +542,17 @@
   .warn { color: var(--accent-text); }
   .exports { display: grid; gap: 0.75rem; border-top: 1px solid var(--rule); padding-top: 1.25rem; }
   .danger { margin-top: 0.5rem; }
+  .files-title { margin-top: 1.5rem; }
+  .filepick { position: relative; overflow: hidden; }
+  .filepick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .filepick:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .fileitem { display: flex; align-items: center; gap: 0.25rem; }
+  .fileitem .item { flex: 1; }
+  .del { border-color: transparent; }
+  .fname { font-size: var(--step-2); }
+  .main { display: grid; gap: 1rem; min-width: 0; align-content: start; }
+  .views { display: flex; gap: 0.4rem; }
+  .views [aria-selected='true'] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .empty { display: grid; place-items: center; min-height: 280px; border: 1px dashed var(--rule); }
   .big { font-size: var(--step-2); }
   .player {

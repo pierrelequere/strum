@@ -13,6 +13,7 @@
     "build:gh": "BASE=/strum/ vite build && cp dist/index.html dist/404.html"
   },
   "devDependencies": {
+    "@coderline/alphatab-vite": "^1.9.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "svelte": "^5.60.2",
@@ -23,6 +24,7 @@
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+    "@coderline/alphatab": "^1.9.0",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1"

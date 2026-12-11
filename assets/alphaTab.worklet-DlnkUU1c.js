@@ -1,0 +1,1 @@
+import{u as e}from"./alphaTab.core-DapUq4nH.js";e.initializeAudioWorklet();

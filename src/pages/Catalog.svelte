@@ -27,7 +27,7 @@
     c.author = `d'après ${s.artist}`;
     for (const sec of c.sections) for (const r of sec.rows) for (const b of r.bars) b.chord = '';
     saveComposition(c);
-    navigate('/studio?c=' + encodeURIComponent(c.id));
+    navigate('/studio?c=' + encodeURIComponent(c.id) + '&gen=1');
   }
 </script>
 

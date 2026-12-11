@@ -63,7 +63,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,cho,webmanifest,json,sf2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,cho,webmanifest,json,sf2,gp3}'],
         globIgnores: ['**/font/Bravura.svg', '**/soundfont/sonivox.sf3'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: `${base}index.html`,

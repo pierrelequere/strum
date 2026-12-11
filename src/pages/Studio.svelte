@@ -2,6 +2,7 @@
   import { onDestroy, untrack } from 'svelte';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import TabEditor from '../components/TabEditor.svelte';
+  import ChordGenerator from '../components/ChordGenerator.svelte';
   import ScoreView, { type ScoreSource } from '../components/ScoreView.svelte';
   import { compositionToTex } from '../lib/alphatex';
   import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, ACCEPTED, type ScoreFile } from '../lib/scores';
@@ -21,8 +22,12 @@
     // Ouverture directe d'une composition (depuis le catalogue : /studio?c=…)
     const id = $route.query.get('c');
     const found = id ? $compositions.find((x) => x.id === id) : null;
-    if (found) open(found);
+    if (found) {
+      open(found);
+      if ($route.query.get('gen')) genSong = found.title;
+    }
   });
+  let genSong = $state('');
 
   let comp = $state<Composition | null>(null);
   let sel = $state<{ section: number; row: number; bar: number } | null>(null);
@@ -46,6 +51,18 @@
       fileError = err instanceof Error ? err.message : 'Fichier illisible.';
     }
   }
+  async function openExample() {
+    fileError = '';
+    try {
+      const res = await fetch(import.meta.env.BASE_URL + 'exemples/au-clair-de-la-lune.gp3');
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const existing = $scoreFiles.find((f) => f.name === 'Au clair de la lune.gp3');
+      await openFile(existing ?? (await addScoreFile(new File([blob], 'Au clair de la lune.gp3'))));
+    } catch {
+      fileError = "L'exemple n'a pas pu être chargé. Vérifie ta connexion.";
+    }
+  }
   async function openFile(entry: ScoreFile) {
     stop();
     const data = await readScoreFile(entry.id);
@@ -62,6 +79,7 @@
 
   function open(c: Composition) {
     stop();
+    genSong = '';
     file = null;
     view = 'edit';
     comp = JSON.parse(JSON.stringify(c));
@@ -290,6 +308,8 @@
         <input type="file" accept={ACCEPTED} onchange={onFile} />
       </label>
       <p class="small muted">Guitar Pro (.gp, .gp3, .gp4, .gp5, .gpx) ou MusicXML. Depuis TuxGuitar : Fichier › Exporter en .gp5 ou MusicXML.</p>
+      <button class="btn-quiet" onclick={openExample}>Essayer avec un exemple</button>
+      <p class="small muted">« Au clair de la lune » (domaine public) en Guitar Pro 3, avec une piste guitare, une piste ukulélé et une piste d'accords. <a href="{import.meta.env.BASE_URL}exemples/au-clair-de-la-lune.gp3" download="Au clair de la lune.gp3">Télécharger le fichier</a></p>
       {#if fileError}<p class="small warn" role="alert">{fileError}</p>{/if}
       {#if $scoreFiles.length}
         <ul>
@@ -357,6 +377,10 @@
             </div>
           </div>
         </div>
+
+        {#key comp.id}
+          <ChordGenerator {comp} open={!!genSong} song={genSong} onplay={() => { if (playing) stop(); start(); }} />
+        {/key}
 
         {#each comp.sections as section, si (section.id)}
           <section class="sec" class:chorus={section.chorus} aria-label={section.label}>

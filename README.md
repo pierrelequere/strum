@@ -107,6 +107,9 @@ Le Studio affiche et joue des partitions grâce à [alphaTab](https://alphatab.n
 - **Fichiers de partition** : ouvre un fichier Guitar Pro (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`) ou MusicXML (`.xml`, `.musicxml`, `.mxl`). TuxGuitar exporte dans ces formats (Fichier › Exporter). Le fichier est lu dans le navigateur et gardé dans IndexedDB (`src/lib/scores.ts`) : il n'est envoyé nulle part, et Koa ne propose pas de le partager.
 - Le plugin `@coderline/alphatab-vite` copie la police Bravura et la SoundFont SONiVOX dans `public/font/` et `public/soundfont/` (ignorés par git) ; le service worker les met en cache pour jouer hors ligne (le premier chargement complet fait environ 3,6 Mo, en arrière-plan).
 
+- **Exemple** : « Essayer avec un exemple » ouvre `public/exemples/au-clair-de-la-lune.gp3` (chanson traditionnelle, domaine public : mélodie guitare, mélodie ukulélé, accords). Il est fabriqué par `scripts/make_example_gp3.py` avec PyGuitarPro (`pip install pyguitarpro`).
+- **Générateur de grilles** (`src/lib/generator.ts`, `ChordGenerator.svelte`) : choisis une tonalité et un enchaînement courant (pop I–V–vi–IV, années 50, folk, canon de Pachelbel, blues 12 mesures, pop mineure, cadence andalouse, ballade mineure), le rythme des changements, la forme (couplet + refrain, ou chanson complète avec pont) et des accords grattés ou des arpèges écrits. La grille remplit le Studio et se joue tout de suite ; « Annuler » rétablit la précédente. Depuis le catalogue, « Préparer dans le Studio » ouvre le générateur, en disant clairement que Koa ne connaît pas les accords de la chanson : la grille est un point de départ à corriger à l'oreille. Les enchaînements d'accords ne sont pas protégés par le droit d'auteur.
+
 Crédits : alphaTab (MPL-2.0, CoderLine), police Bravura (SIL Open Font License), SoundFont SONiVOX EAS (Apache 2.0).
 
 ### Le catalogue : 2 391 chansons, sans paroles

@@ -7,6 +7,7 @@
   import Chords from './pages/Chords.svelte';
   import Songs from './pages/Songs.svelte';
   import Studio from './pages/Studio.svelte';
+  import Catalog from './pages/Catalog.svelte';
   import SongPage from './pages/SongPage.svelte';
   import Exercises from './pages/Exercises.svelte';
   import Tools from './pages/Tools.svelte';
@@ -21,6 +22,7 @@
     chansons: Songs,
     chanson: SongPage,
     studio: Studio,
+    catalogue: Catalog,
     exercices: Exercises,
     outils: Tools,
     progres: Progress,
@@ -38,7 +40,7 @@
   ];
   const titles: Record<string, string> = {
     home: 'Koa — ukulélé et guitare, chanson après chanson',
-    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', studio: 'Studio · Koa', exercices: 'Exercices · Koa',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', studio: 'Studio · Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
 
@@ -100,7 +102,7 @@
       <ul>
         {#each nav as n}
           <li>
-            <a href={href(n.path)} aria-current={$route.name === n.name || ($route.name === 'chanson' && n.name === 'chansons') ? 'page' : undefined}>{n.label}</a>
+            <a href={href(n.path)} aria-current={$route.name === n.name || (['chanson', 'catalogue'].includes($route.name) && n.name === 'chansons') ? 'page' : undefined}>{n.label}</a>
           </li>
         {/each}
       </ul>

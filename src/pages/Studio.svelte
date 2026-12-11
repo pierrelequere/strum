@@ -5,7 +5,7 @@
   import { Metronome, playNote, strumAt } from '../lib/audio';
   import { chordShape, chordFrName, parseChord, shapeMidis, type Instrument } from '../lib/theory';
   import { prefs, importSong, removeSong, allSongs, songsReady } from '../lib/stores';
-  import { navigate } from '../lib/router';
+  import { navigate, route } from '../lib/router';
   import { slug } from '../lib/chordpro';
   import {
     compositions, studioReady, saveComposition, deleteComposition, newComposition, newSection, emptyRow, emptyBar,
@@ -13,7 +13,13 @@
   } from '../lib/studio';
 
   let ready = $state(false);
-  studioReady.then(() => (ready = true));
+  studioReady.then(() => {
+    ready = true;
+    // Ouverture directe d'une composition (depuis le catalogue : /studio?c=…)
+    const id = $route.query.get('c');
+    const found = id ? $compositions.find((x) => x.id === id) : null;
+    if (found) open(found);
+  });
 
   let comp = $state<Composition | null>(null);
   let sel = $state<{ section: number; row: number; bar: number } | null>(null);

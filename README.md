@@ -99,6 +99,13 @@ koa/
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
 
+### Le catalogue : 2 391 chansons, sans paroles
+
+`/catalogue` permet de chercher parmi 2 391 chansons (titre, artiste, année). Koa n'affiche et ne stocke aucune parole : chaque chanson renvoie, dans un nouvel onglet, vers Paroles.net, Genius et Musixmatch (sites sous licence), et vers une recherche d'écoute. Si Koa a une grille d'accords pour la chanson, un bouton y mène ; « Préparer dans le Studio » ouvre une composition vierge avec le titre déjà rempli.
+
+- Titres anglais : les chansons entrées dans le top 3 du Billboard Hot 100 depuis 1958, extraites du projet ouvert [utdata/rwd-billboard-data](https://github.com/utdata/rwd-billboard-data) (licence MIT) par `scripts/make_catalog.py`, dans `public/catalogue-en.json` (chargé à la demande, mis en cache hors ligne).
+- Titres français : une liste choisie à la main dans `src/lib/catalog.ts`.
+
 ### Le Studio : composer ses propres chansons
 
 `/studio` permet d'écrire ses chansons, pour la guitare ou le ukulélé :

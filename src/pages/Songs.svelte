@@ -4,6 +4,7 @@
   import { chordFrName, INSTRUMENT_AU } from '../lib/theory';
 
   let level = $state<0 | 1 | 2 | 3>(0);
+  let kind = $state<'all' | 'domaine' | 'grille' | 'perso'>('all');
   let onlyKnown = $state(false);
   let q = $state('');
   let showImport = $state(false);
@@ -18,6 +19,7 @@
     [...$allSongs]
       .sort((a, b) => Number(a.builtIn === false) - Number(b.builtIn === false) || a.level.score - b.level.score)
       .filter((s) => !level || s.level.rank === level)
+      .filter((s) => kind === 'all' || (kind === 'grille' ? s.grid : kind === 'perso' ? !s.builtIn : s.builtIn && !s.grid))
       .filter((s) => !onlyKnown || s.chords.every((c) => known.has(c)))
       .filter((s) => !q || norm(s.title + ' ' + s.artist).includes(norm(q)))
   );
@@ -78,6 +80,11 @@
         <button class="chip" aria-pressed={level === v} onclick={() => (level = v as 0 | 1 | 2 | 3)}>{label}</button>
       {/each}
     </div>
+    <div class="chips" role="group" aria-label="Type de chanson">
+      {#each [['Tout', 'all'], ['Domaine public', 'domaine'], ['Grilles récentes', 'grille'], ['Les miennes', 'perso']] as [label, v]}
+        <button class="chip" aria-pressed={kind === v} onclick={() => (kind = v as typeof kind)}>{label}</button>
+      {/each}
+    </div>
     <label class="check"><input type="checkbox" bind:checked={onlyKnown} /> Avec mes accords seulement</label>
     <label class="search">
       <span class="visually-hidden">Chercher une chanson</span>
@@ -92,7 +99,7 @@
         <span class="num">{String(i + 1).padStart(2, '0')}</span>
         <div class="title">
           <a href={href('/chanson/' + s.id)}>{s.title}</a>
-          <span class="small muted">{s.artist || 'Chanson importée'}{knownSongs.has(s.id) ? ' · tu sais la jouer' : ''}</span>
+          <span class="small muted">{s.artist || 'Chanson importée'}{s.grid ? ' · grille sans paroles' : ''}{s.from ? ' · avec tes paroles' : ''}{knownSongs.has(s.id) ? ' · tu sais la jouer' : ''}</span>
         </div>
         <div class="chords mono small" aria-label="Accords : {s.chords.map(chordFrName).join(', ')}">
           {#each s.chords as c}<span class:miss={!known.has(c)}>{c}</span>{/each}
@@ -103,7 +110,7 @@
           <span class="muted mono">{s.tempo} bpm · {s.beatsPerBar}/4</span>
         </div>
         <div class="end small">
-          {#if missing.length === 0}<span class="ok">Prête</span>{:else}<span class="muted">{missing.length} à apprendre</span>{/if}
+          {#if s.grid}<a class="small" href={href('/chanson/' + s.id)}>Ajouter mes paroles</a>{:else if missing.length === 0}<span class="ok">Prête</span>{:else}<span class="muted">{missing.length} à apprendre</span>{/if}
           {#if !s.builtIn}
             <button class="del" onclick={() => confirmDelete(s.id, s.title)} aria-label="Retirer {s.title}">Retirer</button>
           {/if}

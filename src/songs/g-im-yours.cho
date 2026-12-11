@@ -1,0 +1,29 @@
+{title: I'm Yours}
+{artist: Jason Mraz (2008)}
+{key: C}
+{tempo: 150}
+{time: 4/4}
+{x_grid: true}
+{x_strum: ↓ ↓↑ ↑↓↑}
+{x_link: https://www.youtube.com/results?search_query=jason+mraz+i%27m+yours+official}
+{x_note: Grille simplifiée, à vérifier à l'oreille. Quatre accords qui tournent du début à la fin : un bon premier morceau récent.}
+
+{start_of_verse: Intro}
+[C] [G] [Am] [F]
+
+{start_of_verse: Couplet}
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+
+{start_of_verse: Pré-refrain}
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+
+{start_of_chorus}
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+{end_of_chorus}

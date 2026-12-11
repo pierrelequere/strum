@@ -1,0 +1,20 @@
+{title: Somewhere Over the Rainbow}
+{artist: Israel Kamakawiwoʻole (1993)}
+{key: C}
+{tempo: 84}
+{time: 4/4}
+{x_grid: true}
+{x_strum: ↓ ↓↑ ↑↓↑}
+{x_link: https://www.youtube.com/results?search_query=israel+kamakawiwoole+somewhere+over+the+rainbow+official}
+{x_note: Grille simplifiée de la version au ukulélé d'Israel Kamakawiwoʻole, à vérifier à l'oreille. Le Mi mineur est le seul accord nouveau.}
+
+{start_of_verse: Couplet}
+[C] [Em] [Am] [F]
+[C] [G] [Am] [F]
+[C] [Em] [Am] [F]
+[C] [G] [Am] [F]
+
+{start_of_chorus: Refrain}
+[C] [G] [Am] [F]
+[C] [G] [Am] [F]
+{end_of_chorus}

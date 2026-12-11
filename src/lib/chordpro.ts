@@ -40,6 +40,9 @@ export interface Song {
   builtIn: boolean;
   instrument: Instrument;
   baseTranspose: number; // transposition appliquée par défaut (guitare : tonalité plus facile)
+  grid: boolean; // grille d'accords sans paroles ({x_grid: true})
+  link: string; // lien d'écoute de la version officielle ({x_link})
+  from: string; // chanson complétée à partir de cette grille ({x_from})
   level: Level;
 }
 export interface Level {
@@ -76,7 +79,7 @@ export function parseChordPro(source: string, builtIn = false, transpose = 0, in
       const v = d[2] ?? '';
       if (['title', 't'].includes(k)) meta.title ??= v;
       else if (['subtitle', 'st', 'artist'].includes(k)) meta.artist ??= v;
-      else if (['key', 'tempo', 'time', 'x_strum', 'x_source', 'x_note'].includes(k)) meta[k] ??= v;
+      else if (['key', 'tempo', 'time', 'x_strum', 'x_source', 'x_note', 'x_grid', 'x_link', 'x_from'].includes(k)) meta[k] ??= v;
     }
   }
   const timeMatch = /^(\d+)\s*\/\s*(\d+)/.exec(meta.time ?? '');
@@ -146,6 +149,9 @@ export function parseChordPro(source: string, builtIn = false, transpose = 0, in
     builtIn,
     instrument,
     baseTranspose: transpose,
+    grid: /^(true|oui|1)$/i.test(meta.x_grid ?? ''),
+    link: /^https:\/\//.test(meta.x_link ?? '') ? meta.x_link : '',
+    from: meta.x_from ?? '',
     level: { score: 0, label: 'Facile', rank: 1, chordCount: 0, changesPerBar: 0, rhythm: '' }
   };
   song.level = songLevel(song);

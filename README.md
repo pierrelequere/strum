@@ -5,7 +5,7 @@ Apprendre le ukulélé ou la guitare avec de vraies chansons. Site web installab
 Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagrammes (4 ou 6 cordes), son, accordeur, manche, chansons, exercices. Chaque instrument garde sa propre progression.
 
 - **Accords** : 192 accords par instrument (12 fondamentales × 16 couleurs), dessinés en SVG comme dans une vieille méthode imprimée. Au clic, l'accord est joué corde par corde puis gratté (synthèse Karplus-Strong, aucun fichier audio). Mode gaucher, Sol grave (ukulélé), vue « main ».
-- **Chansons** : 8 chansons du domaine public au format ChordPro, classées par difficulté pour chaque instrument. À la guitare, elles démarrent dans la tonalité la plus simple (sans barré), la tonalité d'origine reste à un clic. Import de tes propres chansons (texte collé ou fichier `.cho`).
+- **Chansons** : 8 chansons du domaine public, plus 4 grilles de chansons récentes auxquelles tu ajoutes tes propres paroles (elles restent sur l'appareil), au format ChordPro, classées par difficulté pour chaque instrument. À la guitare, elles démarrent dans la tonalité la plus simple (sans barré), la tonalité d'origine reste à un clic. Import de tes propres chansons (texte collé ou fichier `.cho`).
 - **Lecteur** : accords au-dessus des syllabes, défilement au tempo, accord en cours et suivant en grand, compte à rebours avant chaque changement, tempo de 40 % à 100 %, boucle sur un passage, transposition avec suggestion de la tonalité la plus facile, écran « Ce qu'il te faut », écran maintenu allumé (Wake Lock).
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
@@ -97,6 +97,19 @@ koa/
 | When the Saints Go Marching In | Traditionnel | C G7 C7 F |
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
+
+### Chansons récentes : « tes paroles, nos accords »
+
+Les paroles d'une chanson récente sont protégées par le droit d'auteur ; un enchaînement d'accords simple ne l'est pas. Koa sépare donc les deux :
+
+1. Koa fournit une **grille d'accords sans paroles** (`{x_grid: true}`), avec un lien vers la version officielle (`{x_link: …}`). Quatre grilles sont incluses : *I'm Yours*, *Let It Be*, *Stand by Me*, *Somewhere Over the Rainbow*. Ce sont des grilles simplifiées, à vérifier à l'oreille.
+2. La personne colle les paroles depuis une source légale (livret, site ou appli de paroles sous licence), une ligne de paroles par ligne d'accords, une ligne vide entre les parties.
+3. `src/lib/merge.ts` place chaque accord sur le mot qui correspond à sa position dans la mesure. On peut ensuite déplacer un accord : on le touche, puis on touche le mot.
+4. La chanson complétée est enregistrée **uniquement sur l'appareil** (IndexedDB), avec `{x_from: <id de la grille>}`.
+
+Règles à garder si tu fais évoluer Koa : les paroles ne sont jamais envoyées à un serveur, aucune fonction ne permet de partager une chanson complétée, et Koa ne livre jamais lui-même de paroles d'une chanson protégée. C'est ce qui maintient l'usage dans le cadre de la copie privée (source licite, usage strictement privé). Pour un usage public ou commercial, fais valider par un juriste.
+
+Pour ajouter une grille : un fichier `src/songs/g-<nom>.cho` avec `{x_grid: true}`, des sections, et une ligne d'accords par ligne de paroles (`[C] [G] [Am] [F]`, `[F:2] [C:2]` pour deux accords dans la mesure).
 
 ### Écrire une chanson en ChordPro
 

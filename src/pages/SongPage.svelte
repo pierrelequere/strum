@@ -5,6 +5,7 @@
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import SongPlayer from '../components/SongPlayer.svelte';
   import Scribble from '../components/Scribble.svelte';
+  import LyricsMerge from '../components/LyricsMerge.svelte';
 
   let ready = $state(false);
   songsReady.then(() => (ready = true));
@@ -43,6 +44,13 @@
       <p class="meta mono small">
         {song.artist}{song.artist ? ' · ' : ''}{song.level.label} · {song.chords.length} accords · {song.tempo} bpm · {song.level.rhythm}
       </p>
+      {#if song.grid || song.link}
+        <p class="flags small">
+          {#if song.grid}<span class="tag">Grille d'accords, sans paroles</span>{/if}
+          {#if song.from}<span class="tag">Avec tes paroles, sur cet appareil</span>{/if}
+          {#if song.link}<a href={song.link} target="_blank" rel="noopener">Écouter la version officielle</a>{/if}
+        </p>
+      {/if}
     </header>
 
     {#if stage === 'prep'}
@@ -87,6 +95,7 @@
           </div>
           <p class="small muted">Rythme conseillé : <span class="mono">{song.strum}</span> · Tempo de départ : {$prefs.tempoPct} %</p>
         </div>
+        {#if song.grid}<LyricsMerge grid={song} />{/if}
       </section>
     {:else}
       <div class="play-head">
@@ -105,6 +114,9 @@
   .back:hover { color: var(--ink); }
   h1 { font-size: var(--step-4); }
   .meta { color: var(--ink-2); }
+  .flags { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+  .flags a { min-height: 44px; display: inline-flex; align-items: center; }
+  .tag { border: 1px solid var(--rule-strong); padding: 0.15rem 0.5rem; }
   .prep { padding-top: 2rem; display: grid; gap: 1.5rem; }
   .prep-head { display: flex; gap: 0.9rem; align-items: baseline; }
   .prep-head h2 { font-size: var(--step-3); }

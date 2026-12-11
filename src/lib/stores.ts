@@ -157,7 +157,7 @@ export function saveRecord(pair: string, value: number): boolean {
 }
 
 /** Chemin de progression : les chansons du livre, de la plus facile à la plus dure, pour l'instrument choisi. */
-export const pathOrder = derived(instrument, (i) => [...BUILT_IN[i]].sort((a, b) => a.level.score - b.level.score));
+export const pathOrder = derived(instrument, (i) => BUILT_IN[i].filter((s) => !s.grid).sort((a, b) => a.level.score - b.level.score));
 export const unlocked = derived([pathOrder, knownSongs], ([order, known]) => {
   const open = new Set<string>();
   for (const s of order) {

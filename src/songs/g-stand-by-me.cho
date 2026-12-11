@@ -1,0 +1,23 @@
+{title: Stand by Me}
+{artist: Ben E. King (1961)}
+{key: G}
+{tempo: 118}
+{time: 4/4}
+{x_grid: true}
+{x_strum: ↓ ↓↑ ↑↓↑}
+{x_note: Grille simplifiée en Sol (l'original est en La), à vérifier à l'oreille. Chaque accord dure longtemps : idéal pour travailler le rythme.}
+{x_link: https://www.youtube.com/results?search_query=ben+e+king+stand+by+me+official}
+
+{start_of_verse: Intro}
+[G:8] [Em:8] [C] [D] [G:8]
+
+{start_of_verse: Couplet}
+[G:8] [Em:8]
+[C] [D] [G:8]
+[G:8] [Em:8]
+[C] [D] [G:8]
+
+{start_of_chorus}
+[G:8] [Em:8]
+[C] [D] [G:8]
+{end_of_chorus}

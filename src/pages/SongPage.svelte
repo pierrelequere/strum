@@ -25,6 +25,7 @@
     if (used.length === 0) return 'Aucun doigt : toutes les cordes à vide.';
     return `${used.length} doigts. Pose d'abord le plus éloigné du sillet.`;
   }
+  import { lyricsSitesFor } from '../lib/catalog';
 </script>
 
 {#if !song}
@@ -49,6 +50,13 @@
           {#if song.grid}<span class="tag">Grille d'accords, sans paroles</span>{/if}
           {#if song.from}<span class="tag">Avec tes paroles, sur cet appareil</span>{/if}
           {#if song.link}<a href={song.link} target="_blank" rel="noopener">Écouter la version officielle</a>{/if}
+          {#if song.grid}
+            <span class="lyr">Paroles :
+              {#each lyricsSitesFor({ lang: 'en' }) as site}
+                <a href={site.url({ title: song.title, artist: song.artist ?? '' })} target="_blank" rel="noopener noreferrer" aria-label="Paroles de {song.title} sur {site.name} (nouvel onglet)">{site.name} ↗</a>
+              {/each}
+            </span>
+          {/if}
         </p>
       {/if}
     </header>
@@ -109,6 +117,7 @@
 {/if}
 
 <style>
+  .lyr { display: inline-flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: center; }
   .head { display: grid; gap: 0.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--rule-strong); }
   .back { color: var(--ink-2); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; width: fit-content; }
   .back:hover { color: var(--ink); }

@@ -1,43 +1,82 @@
 <script lang="ts">
-  import { href, navigate } from '../lib/router';
-  import { loadCatalog, filterSongs, LYRICS_SITES, listenUrl, CATALOG, type FullSong } from '../lib/catalog';
-  import { newComposition, saveComposition } from '../lib/studio';
-  import { prefs } from '../lib/stores';
+  import { tick } from 'svelte';
+  import { href, route } from '../lib/router';
+  import {
+    loadCatalog, filterSongs, lyricsSitesFor, chordSitesFor, LISTEN_SITES, CATALOG, DECADES, songKey,
+    favorites, recent, toggleFavorite, markRecent, type FullSong, type Sort
+  } from '../lib/catalog';
 
   let all = $state<FullSong[]>(CATALOG);
   let loaded = $state(false);
   loadCatalog().then((l) => {
     all = l;
     loaded = true;
+    const s = $route.query.get('s');
+    if (s) {
+      const found = l.find((x) => songKey(x) === s);
+      if (found) void show(found);
+    }
   });
 
-  let query = $state('');
+  // La recherche est gardée dans l'adresse : le bouton « retour » la retrouve.
+  let query = $state($route.query.get('q') ?? '');
   let lang = $state<'all' | 'fr' | 'en'>('all');
+  let decade = $state<number | null>(null);
+  let sort = $state<Sort>('default');
+  let onlyMine = $state(false);
   let shown = $state(40);
-  const list = $derived(filterSongs(all, query, lang));
+
+  const favSet = $derived(new Set($favorites));
+  const list = $derived(filterSongs(all, { query, lang, decade, sort, only: onlyMine ? favSet : null }));
+  const byKey = $derived(new Map(all.map((s) => [songKey(s), s])));
+  const recentSongs = $derived($recent.map((k) => byKey.get(k)).filter((s): s is FullSong => !!s));
+
   $effect(() => {
-    query;
-    lang;
+    query; lang; decade; sort; onlyMine;
     shown = 40;
   });
+  $effect(() => {
+    const url = new URL(location.href);
+    if (query.trim()) url.searchParams.set('q', query.trim());
+    else url.searchParams.delete('q');
+    history.replaceState(history.state, '', url);
+  });
 
-  function prepare(s: FullSong) {
-    const c = newComposition($prefs.instrument);
-    c.title = s.title;
-    c.author = `d'après ${s.artist}`;
-    for (const sec of c.sections) for (const r of sec.rows) for (const b of r.bars) b.chord = '';
-    saveComposition(c);
-    navigate('/studio?c=' + encodeURIComponent(c.id) + '&gen=1');
+  // La fiche d'une chanson
+  let dialog = $state<HTMLDialogElement>();
+  let current = $state<FullSong | null>(null);
+  let opener: HTMLElement | null = null;
+  async function show(s: FullSong) {
+    opener = document.activeElement as HTMLElement | null;
+    current = s;
+    markRecent(songKey(s));
+    await tick();
+    if (!dialog?.open) dialog?.showModal();
   }
+  function close() {
+    dialog?.close();
+  }
+  function onClose() {
+    current = null;
+    opener?.focus();
+  }
+  function byArtist(artist: string) {
+    query = artist;
+    lang = 'all';
+    decade = null;
+    onlyMine = false;
+    close();
+  }
+
+  const decadeLabel = (d: number) => `Années ${String(d).slice(2)}`;
 </script>
 
 <div class="page">
   <header class="page-head">
     <h1>Catalogue</h1>
     <p class="lede">
-      {all.length.toLocaleString('fr-FR')} chansons à chercher. Koa n'affiche et ne garde aucune de leurs paroles :
-      chaque chanson renvoie vers Paroles.net, Genius et Musixmatch, qui ont les droits. Pour la jouer dans Koa,
-      prépare ta version dans le Studio, ou ajoute tes paroles à une grille.
+      {all.length.toLocaleString('fr-FR')} chansons. Touche une chanson : sa fiche ouvre ses accords et ses paroles
+      sur les sites spécialisés, qui ont les droits. Koa n'en copie rien.
     </p>
   </header>
 
@@ -50,35 +89,68 @@
       {#each [['Tout', 'all'], ['Français', 'fr'], ['Anglais', 'en']] as [label, v]}
         <button class="chip" aria-pressed={lang === v} onclick={() => (lang = v as typeof lang)}>{label}</button>
       {/each}
+      <button class="chip" aria-pressed={onlyMine} onclick={() => (onlyMine = !onlyMine)}>★ Ma liste ({$favorites.length})</button>
+    </div>
+    <div class="selects">
+      <label class="sel">
+        <span class="kicker">Époque</span>
+        <select value={decade ?? ''} onchange={(e) => (decade = e.currentTarget.value ? +e.currentTarget.value : null)}>
+          <option value="">Toutes</option>
+          {#each DECADES as d}<option value={d}>{decadeLabel(d)}</option>{/each}
+        </select>
+      </label>
+      <label class="sel">
+        <span class="kicker">Ordre</span>
+        <select bind:value={sort}>
+          <option value="default">Français d'abord</option>
+          <option value="title">Titre (A–Z)</option>
+          <option value="artist">Artiste (A–Z)</option>
+          <option value="new">Les plus récentes</option>
+          <option value="old">Les plus anciennes</option>
+        </select>
+      </label>
     </div>
   </div>
+
+  {#if recentSongs.length && !query && !onlyMine}
+    <div class="recent">
+      <span class="kicker">Consultées récemment</span>
+      <div class="chips">
+        {#each recentSongs.slice(0, 6) as s (songKey(s))}
+          <button class="chip" onclick={() => show(s)}>{s.title}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
   <p class="small muted count" aria-live="polite">
     {list.length.toLocaleString('fr-FR')} résultat{list.length > 1 ? 's' : ''}{loaded ? '' : ' (chargement du catalogue complet…)'}
+    {#if decade && loaded}· les années ne sont connues que pour les titres anglais{/if}
   </p>
 
   <ul class="cat">
-    {#each list.slice(0, shown) as s (s.title + s.artist)}
+    {#each list.slice(0, shown) as s (songKey(s))}
       <li>
-        <div class="id">
+        <button class="open" onclick={() => show(s)}>
           <span class="t">{s.title}</span>
-          <span class="small muted">{s.artist}{s.year ? ` · ${s.year}` : ''}</span>
-        </div>
-        <div class="links small">
-          <span class="muted">Paroles :</span>
-          {#each LYRICS_SITES as site}
-            <a href={site.url(s)} target="_blank" rel="noopener noreferrer" aria-label="Paroles de {s.title} sur {site.name} (nouvel onglet)">{site.name}</a>
-          {/each}
-          <a href={listenUrl(s)} target="_blank" rel="noopener noreferrer" aria-label="Écouter {s.title} (nouvel onglet)">Écouter</a>
-        </div>
-        <div class="act">
-          {#if s.grid}
-            <a class="btn-quiet" href={href('/chanson/' + s.grid)}>Grille Koa</a>
-          {/if}
-          <button class="btn-quiet" onclick={() => prepare(s)}>Préparer dans le Studio</button>
-        </div>
+          <span class="small muted">{s.artist}{s.year ? ` · ${s.year}` : ''}{s.grid ? ' · grille Koa' : ''}</span>
+        </button>
+        <a class="quick small" href={chordSitesFor(s)[0].url(s)} target="_blank" rel="noopener noreferrer" aria-label="Accords de {s.title} sur {chordSitesFor(s)[0].name} (nouvel onglet)">
+          Accords <span aria-hidden="true">↗</span>
+        </a>
+        <a class="quick small" href={lyricsSitesFor(s)[0].url(s)} target="_blank" rel="noopener noreferrer" aria-label="Paroles de {s.title} sur {lyricsSitesFor(s)[0].name} (nouvel onglet)">
+          Paroles <span aria-hidden="true">↗</span>
+        </a>
+        <button class="star" aria-pressed={favSet.has(songKey(s))} onclick={() => toggleFavorite(songKey(s))} aria-label="{favSet.has(songKey(s)) ? 'Retirer de' : 'Ajouter à'} ma liste : {s.title}">
+          {favSet.has(songKey(s)) ? '★' : '☆'}
+        </button>
       </li>
     {:else}
-      <li class="none"><p class="muted">Aucune chanson trouvée. Essaie un autre mot, ou seulement le nom de l'artiste.</p></li>
+      <li class="none">
+        <p class="muted">
+          {onlyMine && !$favorites.length ? 'Ta liste est vide : touche ☆ à côté d’une chanson pour l’y garder.' : 'Aucune chanson trouvée. Essaie un autre mot, ou seulement le nom de l’artiste.'}
+        </p>
+      </li>
     {/each}
   </ul>
   {#if list.length > shown}
@@ -91,24 +163,131 @@
   </p>
 </div>
 
+<dialog class="sheet" bind:this={dialog} onclose={onClose} aria-labelledby="sheet-title" onclick={(e) => { if (e.target === dialog) close(); }}>
+  {#if current}
+    {@const s = current}
+    <div class="sheet-in">
+      <header class="sh-head">
+        <div>
+          <h2 id="sheet-title">{s.title}</h2>
+          <p class="meta">
+            <button class="link" onclick={() => byArtist(s.artist)}>{s.artist}</button>
+            {#if s.year}<span class="muted"> · {s.year}</span>{/if}
+            <span class="muted"> · {s.lang === 'fr' ? 'en français' : 'en anglais'}</span>
+          </p>
+        </div>
+        <button class="mini" onclick={close} aria-label="Fermer la fiche">×</button>
+      </header>
+
+      <section aria-labelledby="sh-chords">
+        <h3 id="sh-chords" class="kicker">Voir les accords</h3>
+        {#if s.grid}
+          <a class="site first koa" href={href('/chanson/' + s.grid)} onclick={close}>
+            <span class="sn">Grille Koa</span>
+            <span class="small muted">Les accords dans Koa, avec diagrammes et défilement au tempo.</span>
+            <span class="small mono dom">dans Koa</span>
+          </a>
+        {/if}
+        <ul class="sites">
+          {#each chordSitesFor(s) as site, i}
+            <li>
+              <a class="site" class:first={i === 0 && !s.grid} href={site.url(s)} target="_blank" rel="noopener noreferrer">
+                <span class="sn">{site.name} <span aria-hidden="true">↗</span></span>
+                <span class="small muted">{site.about}</span>
+                <span class="small mono dom">{site.domain}<span class="visually-hidden"> (nouvel onglet)</span></span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+        <p class="small muted">
+          Tu ne connais pas un accord ? Cherche-le dans <a href={href('/accords')} onclick={close}>Accords</a>.
+          Tu as un fichier Guitar Pro de la chanson ? Le <a href={href('/lecteur')} onclick={close}>Lecteur</a> te montre l'accord à jouer pendant la musique.
+        </p>
+      </section>
+
+      <section aria-labelledby="sh-lyrics">
+        <h3 id="sh-lyrics" class="kicker">Lire les paroles</h3>
+        <ul class="sites">
+          {#each lyricsSitesFor(s) as site}
+            <li>
+              <a class="site" href={site.url(s)} target="_blank" rel="noopener noreferrer">
+                <span class="sn">{site.name} <span aria-hidden="true">↗</span></span>
+                <span class="small muted">{site.about}</span>
+                <span class="small mono dom">{site.domain}<span class="visually-hidden"> (nouvel onglet)</span></span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+        <p class="small muted">Astuce : garde l'onglet des paroles à côté de Koa pour jouer en lisant.</p>
+      </section>
+
+      <section aria-labelledby="sh-listen">
+        <h3 id="sh-listen" class="kicker">Écouter</h3>
+        <div class="row">
+          {#each LISTEN_SITES as site}
+            <a class="btn-quiet" href={site.url(s)} target="_blank" rel="noopener noreferrer" aria-label="Écouter {s.title} sur {site.name} (nouvel onglet)">{site.name} <span aria-hidden="true">↗</span></a>
+          {/each}
+        </div>
+      </section>
+
+      <div class="row">
+        <button class="btn-quiet" aria-pressed={favSet.has(songKey(s))} onclick={() => toggleFavorite(songKey(s))}>
+          {favSet.has(songKey(s)) ? '★ Dans ma liste' : '☆ Garder dans ma liste'}
+        </button>
+      </div>
+    </div>
+  {/if}
+</dialog>
+
 <style>
-  .tools { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: end; }
   .search { flex: 1 1 280px; max-width: 520px; }
   .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .selects { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .sel { display: grid; gap: 0.15rem; }
+  .sel select { min-height: 40px; }
+  .recent { display: grid; gap: 0.35rem; margin-top: 1.25rem; }
   .count { margin: 1rem 0 0.25rem; }
   .cat { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
-  .cat li {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem 1.5rem; align-items: center;
-    padding: 0.85rem 0; border-bottom: 1px solid var(--rule);
+  .cat li { display: flex; align-items: center; gap: 0.5rem 1rem; border-bottom: 1px solid var(--rule); }
+  .cat li.none { display: block; padding: 0.85rem 0; }
+  .open {
+    flex: 1; min-width: 0; display: grid; gap: 0.1rem; text-align: left; padding: 0.75rem 0.25rem;
+    background: none; border: 0; color: var(--ink); cursor: pointer; min-height: 56px;
   }
-  @media (min-width: 900px) { .cat li { grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) auto; } }
-  .cat li.none { display: block; }
-  .id { display: grid; gap: 0.1rem; }
+  .open:hover .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .t { font-family: var(--serif); font-size: var(--step-1); line-height: 1.15; }
-  .links { display: flex; flex-wrap: wrap; gap: 0 0.9rem; align-items: center; }
-  .links a { min-height: 40px; display: inline-flex; align-items: center; }
-  .act { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .act .btn-quiet { min-height: 40px; }
+  .quick { min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+  .star { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 1.25rem; cursor: pointer; color: var(--ink-2); }
+  .star[aria-pressed='true'] { color: var(--accent); }
   .more { margin-top: 1rem; }
   .source { margin-top: 2rem; max-width: 70ch; }
+
+  .sheet {
+    width: min(640px, 100vw); max-height: min(92vh, 900px); padding: 0; border: 1px solid var(--rule-strong);
+    background: var(--paper); color: var(--ink); box-shadow: 0 18px 60px rgb(0 0 0 / 0.25);
+  }
+  .sheet::backdrop { background: rgb(20 15 10 / 0.45); }
+  @media (max-width: 640px) {
+    .sheet { margin: auto 0 0; width: 100vw; max-width: 100vw; max-height: 90vh; border-width: 1px 0 0; }
+  }
+  .sheet-in { display: grid; gap: 1.5rem; padding: 1.25rem 1.25rem 1.5rem; }
+  .sh-head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; border-bottom: 1px solid var(--rule-strong); padding-bottom: 1rem; }
+  .sh-head h2 { font-family: var(--serif); font-size: var(--step-3); line-height: 1.05; }
+  .meta { margin-top: 0.35rem; }
+  .link { background: none; border: 0; padding: 0; color: var(--accent-text); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+  section { display: grid; gap: 0.6rem; }
+  .sites { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+  .site {
+    display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 1rem; padding: 0.75rem 0.9rem;
+    border: 1px solid var(--rule); color: var(--ink); text-decoration: none;
+  }
+  .site:hover { border-color: var(--ink); }
+  .site.first { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .sn { font-weight: 600; }
+  .koa { margin-bottom: 0.5rem; }
+  .site .muted { grid-column: 1; }
+  .dom { grid-column: 2; grid-row: 1; color: var(--ink-2); }
+  .row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .mini { min-height: 40px; min-width: 40px; border: 1px solid var(--rule); background: transparent; color: var(--ink); cursor: pointer; font-size: 1.2rem; }
 </style>

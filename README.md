@@ -9,7 +9,8 @@ Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagr
 - **Lecteur** : accords au-dessus des syllabes, défilement au tempo, accord en cours et suivant en grand, compte à rebours avant chaque changement, tempo de 40 % à 100 %, boucle sur un passage, transposition avec suggestion de la tonalité la plus facile, écran « Ce qu'il te faut », écran maintenu allumé (Wake Lock).
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
-- **Studio** : compose tes chansons (accords, paroles, tablature), écoute-les, exporte-les en ChordPro ou en tablature texte.
+- **Les bases** : un cours express par instrument (notes, accords, fondamentale, rythme), avec des exemples à écouter.
+- **Lecteur** : ouvre un fichier Guitar Pro ou MusicXML ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique.
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -76,11 +77,14 @@ koa/
     │   ├── audio.ts           Karplus-Strong, grattage, clics, métronome planifié
     │   ├── pitch.ts           détection de hauteur par autocorrélation
     │   ├── db.ts              IndexedDB (réglages, progression, chansons importées)
+    │   ├── catalog.ts         catalogue, liens vers les sites d'accords, de paroles et d'écoute
+    │   ├── scores.ts          fichiers Guitar Pro / MusicXML gardés sur l'appareil
+    │   ├── gpchords.ts        accords d'un fichier (écrits ou devinés) et position de lecture
     │   ├── stores.ts          état partagé, thème, chemin de progression
     │   └── router.ts          routeur sans dépendance, compatible sous-dossier
     ├── components/            ChordDiagram, HandView, SongPlayer, Tuner, MetronomeTool,
     │                          Fretboard, Scribble (annotations tracées), InstallPrompt
-    ├── pages/                 Home, Chords, Songs, SongPage, Exercises, Tools, Progress, Settings
+    ├── pages/                 Home, Bases, Chords, Songs, SongPage, Catalog, Lecteur, Exercises, Tools, Progress, Settings
     └── songs/                 les 8 chansons .cho
 ```
 
@@ -99,36 +103,30 @@ koa/
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
 
-### Partitions : le moteur alphaTab (l'équivalent de TuxGuitar dans le navigateur)
+### Les bases : un cours express par instrument
 
-Le Studio affiche et joue des partitions grâce à [alphaTab](https://alphatab.net), un moteur open source (licence MPL-2.0) chargé seulement quand on en a besoin (environ 325 Ko compressés) :
+`/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.
 
-- **Onglet « Partition »** d'une composition : `src/lib/alphatex.ts` convertit la composition en alphaTex ; alphaTab affiche portée + tablature, les noms d'accords et les parties, et la joue (vitesse, métronome, décompte, boucle, curseur, clic sur une note pour y démarrer).
-- **Fichiers de partition** : ouvre un fichier Guitar Pro (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`) ou MusicXML (`.xml`, `.musicxml`, `.mxl`). TuxGuitar exporte dans ces formats (Fichier › Exporter). Le fichier est lu dans le navigateur et gardé dans IndexedDB (`src/lib/scores.ts`) : il n'est envoyé nulle part, et Koa ne propose pas de le partager.
-- Le plugin `@coderline/alphatab-vite` copie la police Bravura et la SoundFont SONiVOX dans `public/font/` et `public/soundfont/` (ignorés par git) ; le service worker les met en cache pour jouer hors ligne (le premier chargement complet fait environ 3,6 Mo, en arrière-plan).
+### Le Lecteur : les accords d'un fichier Guitar Pro, au fil de la musique
 
-- **Exemple** : « Essayer avec un exemple » ouvre `public/exemples/au-clair-de-la-lune.gp3` (chanson traditionnelle, domaine public : mélodie guitare, mélodie ukulélé, accords). Il est fabriqué par `scripts/make_example_gp3.py` avec PyGuitarPro (`pip install pyguitarpro`).
-- **Générateur de grilles** (`src/lib/generator.ts`, `ChordGenerator.svelte`) : choisis une tonalité et un enchaînement courant (pop I–V–vi–IV, années 50, folk, canon de Pachelbel, blues 12 mesures, pop mineure, cadence andalouse, ballade mineure), le rythme des changements, la forme (couplet + refrain, ou chanson complète avec pont) et des accords grattés ou des arpèges écrits. La grille remplit le Studio et se joue tout de suite ; « Annuler » rétablit la précédente. Depuis le catalogue, « Préparer dans le Studio » ouvre le générateur, en disant clairement que Koa ne connaît pas les accords de la chanson : la grille est un point de départ à corriger à l'oreille. Les enchaînements d'accords ne sont pas protégés par le droit d'auteur.
+`/lecteur` (l'ancienne adresse `/studio` y mène) ouvre un fichier Guitar Pro (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`) ou MusicXML (`.xml`, `.musicxml`, `.mxl`) et montre, pendant la lecture, **l'accord à jouer maintenant** (grand diagramme, pour l'instrument choisi) et **le suivant**, avec le nombre de temps avant le changement. Une frise de tous les accords permet de sauter à n'importe quel endroit ; la partition et la tablature défilent en dessous.
+
+- `src/lib/gpchords.ts` lit les accords écrits dans le fichier (diagrammes Guitar Pro ou noms d'accords). Si le fichier n'en a pas, Koa les devine à partir des notes jouées ensemble, par demi-mesure, et le signale.
+- Le rendu et le son viennent d'[alphaTab](https://alphatab.net) (MPL-2.0), chargé seulement à l'ouverture d'un fichier (environ 325 Ko compressés). Le plugin `@coderline/alphatab-vite` copie la police Bravura et la SoundFont SONiVOX dans `public/font/` et `public/soundfont/` (ignorés par git) ; le service worker les garde pour jouer hors ligne.
+- Les fichiers restent dans IndexedDB (`src/lib/scores.ts`), rien n'est envoyé. Suppression d'un fichier ou de plusieurs (« Gérer »), toujours annulable quelques secondes.
+- Exemple : `public/exemples/au-clair-de-la-lune.gp3` (traditionnel, domaine public ; mélodie guitare, mélodie ukulélé, accords), fabriqué par `scripts/make_example_gp3.py` avec PyGuitarPro (`pip install pyguitarpro`). TuxGuitar exporte en .gp5 ou MusicXML (Fichier › Exporter).
 
 Crédits : alphaTab (MPL-2.0, CoderLine), police Bravura (SIL Open Font License), SoundFont SONiVOX EAS (Apache 2.0).
 
-### Le catalogue : 2 391 chansons, sans paroles
+### Le catalogue : 2 391 chansons, accords et paroles chez ceux qui en ont les droits
 
-`/catalogue` permet de chercher parmi 2 391 chansons (titre, artiste, année). Koa n'affiche et ne stocke aucune parole : chaque chanson renvoie, dans un nouvel onglet, vers Paroles.net, Genius et Musixmatch (sites sous licence), et vers une recherche d'écoute. Si Koa a une grille d'accords pour la chanson, un bouton y mène ; « Préparer dans le Studio » ouvre une composition vierge avec le titre déjà rempli.
+`/catalogue` cherche parmi 2 391 chansons (titre, artiste, année ; filtres langue, époque, ordre ; « Ma liste » et « Consultées récemment », gardées sur l'appareil). Une fiche par chanson ouvre, dans un nouvel onglet :
 
-- Titres anglais : les chansons entrées dans le top 3 du Billboard Hot 100 depuis 1958, extraites du projet ouvert [utdata/rwd-billboard-data](https://github.com/utdata/rwd-billboard-data) (licence MIT) par `scripts/make_catalog.py`, dans `public/catalogue-en.json` (chargé à la demande, mis en cache hors ligne).
-- Titres français : une liste choisie à la main dans `src/lib/catalog.ts`.
+- **les accords** : La Boîte à chansons, Ultimate Guitar, Songsterr (la grille Koa en premier quand elle existe) ;
+- **les paroles** : Paroles.net, Genius, Musixmatch ;
+- **l'écoute** : YouTube, Deezer, Spotify.
 
-### Le Studio : composer ses propres chansons
-
-`/studio` permet d'écrire ses chansons, pour la guitare ou le ukulélé :
-
-- **Grille et paroles** : des parties (couplet, refrain…), des lignes de paroles, et sous chaque ligne des mesures avec un accord, ou deux (le second à mi-mesure).
-- **Tablature** : chaque mesure a sa grille cordes × croches. On touche une case puis un numéro (pavé tactile ou clavier : chiffres, flèches, Retour arrière). « Arpège depuis l'accord » remplit la mesure à partir du doigté.
-- **Lecteur** : la tablature et les accords grattés sont joués ensemble, avec métronome, tempo réglable et boucle sur une partie. Un curseur suit la lecture.
-- **Exports** : « Ouvrir dans le lecteur » ajoute la chanson à « Les miennes » (remplacée à chaque nouvel envoi), téléchargement en ChordPro (`.cho`), tablature en texte (`.txt`) à télécharger ou à copier.
-
-Les compositions sont enregistrées dans IndexedDB (clé `studio`) et le code est dans `src/lib/studio.ts`, `src/pages/Studio.svelte` et `src/components/TabEditor.svelte`. Une composition appartient à son auteur : c'est la seule façon d'avoir paroles et accords complets qu'on peut afficher et partager sans autorisation.
+Koa n'affiche, ne copie et ne stocke ni accords ni paroles de ces sites. Titres anglais : les chansons entrées dans le top 3 du Billboard Hot 100 depuis 1958, extraites du projet ouvert [utdata/rwd-billboard-data](https://github.com/utdata/rwd-billboard-data) (licence MIT) par `scripts/make_catalog.py`, dans `public/catalogue-en.json`. Titres français : une liste choisie à la main dans `src/lib/catalog.ts`.
 
 ### Chansons récentes : « tes paroles, nos accords »
 

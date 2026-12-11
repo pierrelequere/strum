@@ -73,6 +73,8 @@
     </div>
   </section>
 
+  <details class="adv">
+  <summary><span class="adv-t">Plus d'options</span> <span class="small muted">gaucher, sol grave, décompte, tempo…</span></summary>
   <section class="section" aria-labelledby="t-play">
     <div class="section-title"><h2 id="t-play">Jeu</h2></div>
     <div class="opts">
@@ -106,6 +108,8 @@
     </div>
   </section>
 
+  </details>
+
   <section class="section" aria-labelledby="t-data">
     <div class="section-title"><h2 id="t-data">Tes données</h2></div>
     <div class="row">
@@ -124,6 +128,9 @@
 </div>
 
 <style>
+  .adv { border-top: 1px solid var(--rule-strong); }
+  .adv summary { cursor: pointer; min-height: 56px; display: flex; align-items: center; gap: 0.75rem; }
+  .adv-t { font: 600 var(--step-1) var(--serif); }
   .themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 1.5rem; }
   .theme { display: grid; gap: 0.4rem; cursor: pointer; padding-bottom: 0.75rem; border-bottom: 2px solid transparent; transition: border-color var(--fast) var(--ease); }
   .theme.on { border-bottom-color: var(--ink); }

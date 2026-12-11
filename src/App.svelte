@@ -6,7 +6,8 @@
   import Home from './pages/Home.svelte';
   import Chords from './pages/Chords.svelte';
   import Songs from './pages/Songs.svelte';
-  import Studio from './pages/Studio.svelte';
+  import Lecteur from './pages/Lecteur.svelte';
+  import Bases from './pages/Bases.svelte';
   import Catalog from './pages/Catalog.svelte';
   import SongPage from './pages/SongPage.svelte';
   import Exercises from './pages/Exercises.svelte';
@@ -21,7 +22,8 @@
     accords: Chords,
     chansons: Songs,
     chanson: SongPage,
-    studio: Studio,
+    lecteur: Lecteur,
+    bases: Bases,
     catalogue: Catalog,
     exercices: Exercises,
     outils: Tools,
@@ -30,17 +32,14 @@
     notfound: NotFound,
   };
   const nav = [
-    { name: 'accords', path: '/accords', label: 'Accords' },
+    { name: 'bases', path: '/bases', label: 'Les bases' },
     { name: 'chansons', path: '/chansons', label: 'Chansons' },
-    { name: 'studio', path: '/studio', label: 'Studio' },
-    { name: 'exercices', path: '/exercices', label: 'Exercices' },
-    { name: 'outils', path: '/outils', label: 'Outils' },
-    { name: 'progres', path: '/progres', label: 'Progrès' },
-    { name: 'reglages', path: '/reglages', label: 'Réglages' }
+    { name: 'accords', path: '/accords', label: 'Accords' },
+    { name: 'lecteur', path: '/lecteur', label: 'Lecteur' }
   ];
   const titles: Record<string, string> = {
     home: 'Koa — ukulélé et guitare, chanson après chanson',
-    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', studio: 'Studio · Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', lecteur: 'Lecteur · Koa', bases: 'Les bases · Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
 
@@ -102,11 +101,19 @@
       <ul>
         {#each nav as n}
           <li>
-            <a href={href(n.path)} aria-current={$route.name === n.name || (['chanson', 'catalogue'].includes($route.name) && n.name === 'chansons') ? 'page' : undefined}>{n.label}</a>
+            <a href={href(n.path)} aria-current={$route.name === n.name || (['chanson', 'catalogue'].includes($route.name) && n.name === 'chansons') || (['exercices', 'progres'].includes($route.name) && n.name === 'bases') ? 'page' : undefined}>{n.label}</a>
           </li>
         {/each}
       </ul>
     </nav>
+    <div class="icons">
+      <a href={href('/outils')} aria-current={$route.name === 'outils' ? 'page' : undefined} aria-label="Accordeur et métronome" title="Accordeur et métronome">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 3v8a3 3 0 0 0 6 0V3M12 14v7M8 21h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+      </a>
+      <a href={href('/reglages')} aria-current={$route.name === 'reglages' ? 'page' : undefined} aria-label="Réglages" title="Réglages">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+      </a>
+    </div>
   </div>
 </header>
 
@@ -149,6 +156,10 @@
     font: 500 1.5rem/1 var(--serif); font-variation-settings: 'opsz' 72;
     color: var(--ink); text-decoration: none; min-height: 44px; flex: none;
   }
+  .icons { display: flex; gap: 0.15rem; flex: none; }
+  .icons a { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); }
+  .icons a:hover, .icons a[aria-current='page'] { color: var(--ink); }
+  .icons a[aria-current='page'] { box-shadow: inset 0 -2px 0 var(--accent); }
   .inst { display: flex; flex: none; border: 1px solid var(--rule-strong); }
   .inst button {
     min-height: 34px; padding: 0 0.7rem; border: 0; background: transparent; color: var(--ink-2);

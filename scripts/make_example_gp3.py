@@ -59,7 +59,18 @@ for t in tracks:
 for t in tracks:
     t.isPercussionTrack = False
 
-def add_beat(voice, value, notes, text=None):
+UKE_SHAPES = {'C': [3,0,0,0], 'G': [2,3,2,0], 'G7': [2,1,2,0], 'Dm': [0,1,2,2]}
+
+def chord_obj(name, shapes, n):
+    ch = gp.Chord(n)
+    ch.name = name
+    ch.strings = list(shapes[name])
+    ch.firstFret = 1
+    ch.newFormat = True
+    ch.show = True
+    return ch
+
+def add_beat(voice, value, notes, text=None, chord=None):
     beat = gp.Beat(voice)
     beat.duration = gp.Duration(value=value)
     beat.status = gp.BeatStatus.normal
@@ -68,8 +79,10 @@ def add_beat(voice, value, notes, text=None):
         n.string, n.value, n.velocity = s, f, gp.Velocities.forte
         n.type = gp.NoteType.normal
         beat.notes.append(n)
-    if text:
-        beat.text = text
+    if chord:
+        beat.effect.chord = chord
+    elif text:
+        beat.text = gp.BeatText(text)
     voice.beats.append(beat)
 
 for m, bar in enumerate(melody):
@@ -80,16 +93,19 @@ for m, bar in enumerate(melody):
         txt = None
         if k == 0: txt = names[0]
         elif len(names) > 1 and sum(4 // x for _, x in bar[:k]) == 2: txt = names[1]
-        add_beat(v, val, [place(p, GUITAR, 4)], txt)
+        add_beat(v, val, [place(p, GUITAR, 4)], chord=chord_obj(txt, SHAPES_GTR, 6) if txt else None)
     # Mélodie ukulélé, une octave au-dessus
     v = tracks[1].measures[m].voices[0]
-    for p, val in bar:
-        add_beat(v, val, [place(p + 12, UKE, 7)])
+    for k, (p, val) in enumerate(bar):
+        txt = None
+        if k == 0: txt = names[0]
+        elif len(names) > 1 and sum(4 // x for _, x in bar[:k]) == 2: txt = names[1]
+        add_beat(v, val, [place(p + 12, UKE, 7)], chord=chord_obj(txt, UKE_SHAPES, 4) if txt else None)
     # Accords : une blanche par demi-mesure
     v = tracks[2].measures[m].voices[0]
     for ch in (names if len(names) == 2 else names * 2):
         notes = [(i + 1, f) for i, f in enumerate(SHAPES_GTR[ch]) if f >= 0]
-        add_beat(v, H, notes, ch if len(names) == 2 or ch is names[0] and len(v.beats) == 0 else None)
+        add_beat(v, H, notes)
 
 out = '/home/claude/gp/Au clair de la lune.gp3'
 gp.write(song, out, version=(3, 0, 0))

@@ -1,6 +1,9 @@
 // Catalogue : des titres et des artistes (des faits, libres de droits), jamais de paroles.
 // Pour les paroles, Koa renvoie vers des sites qui ont les licences, sans rien copier ni stocker.
 
+import { writable } from 'svelte/store';
+import { kvGet, kvSet } from './db';
+
 export interface CatalogSong {
   title: string;
   artist: string;
@@ -59,20 +62,54 @@ export const CATALOG: CatalogSong[] = [
   ...EN.map(([title, artist, grid]) => ({ title, artist, lang: 'en' as const, grid }))
 ];
 
-/** Les sites de paroles vers lesquels Koa renvoie. Koa n'en lit ni n'en garde rien. */
+/** Les sites vers lesquels Koa renvoie. Koa n'en lit ni n'en garde rien. */
 export interface LyricsSite {
   name: string;
+  domain: string;
+  about: string;
   url: (s: { title: string; artist: string }) => string;
 }
 const q = (s: { title: string; artist: string }) => encodeURIComponent(`${s.title} ${s.artist}`);
+
 export const LYRICS_SITES: LyricsSite[] = [
   // Paroles.net n'a pas d'adresse de recherche publique stable : on passe par la recherche
   // « directe » de DuckDuckGo (le « \ »), qui ouvre la première page trouvée sur paroles.net.
-  { name: 'Paroles.net', url: (s) => `https://duckduckgo.com/?q=${encodeURIComponent('\\ site:paroles.net ' + s.title + ' ' + s.artist)}` },
-  { name: 'Genius', url: (s) => `https://genius.com/search?q=${q(s)}` },
-  { name: 'Musixmatch', url: (s) => `https://www.musixmatch.com/search/${q(s)}` }
+  {
+    name: 'Paroles.net',
+    domain: 'paroles.net',
+    about: 'Le grand site français, fort sur la chanson francophone.',
+    url: (s) => `https://duckduckgo.com/?q=${encodeURIComponent('\\ site:paroles.net ' + s.title + ' ' + s.artist)}`
+  },
+  { name: 'Genius', domain: 'genius.com', about: 'Paroles annotées, avec le sens des passages.', url: (s) => `https://genius.com/search?q=${q(s)}` },
+  { name: 'Musixmatch', domain: 'musixmatch.com', about: 'Paroles synchronisées et traductions.', url: (s) => `https://www.musixmatch.com/search/${q(s)}` }
 ];
-export const listenUrl = (s: { title: string; artist: string }) => `https://www.youtube.com/results?search_query=${q(s)}`;
+/** Les sites de paroles, le plus utile en premier selon la langue de la chanson. */
+export function lyricsSitesFor(s: { lang: 'fr' | 'en' }): LyricsSite[] {
+  const order = s.lang === 'fr' ? ['Paroles.net', 'Musixmatch', 'Genius'] : ['Genius', 'Musixmatch', 'Paroles.net'];
+  return order.map((n) => LYRICS_SITES.find((x) => x.name === n)!);
+}
+/** Les sites d'accords : Koa n'en copie rien, il ouvre leur recherche. */
+export const CHORD_SITES: LyricsSite[] = [
+  {
+    name: 'La Boîte à chansons',
+    domain: 'boiteachansons.net',
+    about: 'Accords et grilles, très complet en chanson française.',
+    url: (s) => `https://duckduckgo.com/?q=${encodeURIComponent('\\ site:boiteachansons.net ' + s.title + ' ' + s.artist)}`
+  },
+  { name: 'Ultimate Guitar', domain: 'ultimate-guitar.com', about: "Le plus grand site d'accords et de tablatures.", url: (s) => `https://www.ultimate-guitar.com/search.php?search_type=title&value=${q(s)}` },
+  { name: 'Songsterr', domain: 'songsterr.com', about: 'Tablatures qui défilent avec la musique.', url: (s) => `https://www.songsterr.com/?pattern=${q(s)}` }
+];
+export function chordSitesFor(s: { lang: 'fr' | 'en' }): LyricsSite[] {
+  const order = s.lang === 'fr' ? ['La Boîte à chansons', 'Ultimate Guitar', 'Songsterr'] : ['Ultimate Guitar', 'Songsterr', 'La Boîte à chansons'];
+  return order.map((n) => CHORD_SITES.find((x) => x.name === n)!);
+}
+export const LISTEN_SITES: LyricsSite[] = [
+  { name: 'YouTube', domain: 'youtube.com', about: 'Clips et versions live.', url: (s) => `https://www.youtube.com/results?search_query=${q(s)}` },
+  { name: 'Deezer', domain: 'deezer.com', about: 'Écoute en streaming.', url: (s) => `https://www.deezer.com/search/${q(s)}` },
+  { name: 'Spotify', domain: 'spotify.com', about: 'Écoute en streaming.', url: (s) => `https://open.spotify.com/search/${q(s)}` }
+];
+export const listenUrl = (s: { title: string; artist: string }) => LISTEN_SITES[0].url(s);
+export const songKey = (s: { title: string; artist: string }) => s.title + '|' + s.artist;
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -103,7 +140,54 @@ export function loadCatalog(): Promise<FullSong[]> {
     });
   return full;
 }
-export function filterSongs(list: FullSong[], query: string, lang: 'all' | 'fr' | 'en' = 'all'): FullSong[] {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  return list.filter((s) => (lang === 'all' || s.lang === lang) && words.every((w) => norm(s.title + ' ' + s.artist + ' ' + (s.year ?? '')).includes(w)));
+export type Sort = 'default' | 'title' | 'artist' | 'new' | 'old';
+export interface Filters {
+  query: string;
+  lang: 'all' | 'fr' | 'en';
+  decade?: number | null; // 1960 pour les années 60
+  only?: Set<string> | null; // « Ma liste »
+  sort?: Sort;
+}
+export function filterSongs(list: FullSong[], query: string | Filters, lang: 'all' | 'fr' | 'en' = 'all'): FullSong[] {
+  const f: Filters = typeof query === 'string' ? { query, lang } : query;
+  const words = norm(f.query).split(/\s+/).filter(Boolean);
+  const out = list.filter(
+    (s) =>
+      (f.lang === 'all' || s.lang === f.lang) &&
+      (!f.decade || (s.year !== undefined && Math.floor(s.year / 10) * 10 === f.decade)) &&
+      (!f.only || f.only.has(songKey(s))) &&
+      words.every((w) => norm(s.title + ' ' + s.artist + ' ' + (s.year ?? '')).includes(w))
+  );
+  const by = (k: (s: FullSong) => string) => (a: FullSong, b: FullSong) => k(a).localeCompare(k(b), 'fr', { sensitivity: 'base' });
+  switch (f.sort) {
+    case 'title': return out.sort(by((s) => s.title.replace(/^(the|le|la|les|l') ?/i, '')));
+    case 'artist': return out.sort(by((s) => s.artist.replace(/^the /i, '') + s.title));
+    case 'new': return out.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
+    case 'old': return out.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+    default: return out;
+  }
+}
+export const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+
+// « Ma liste » et les chansons consultées récemment, gardées sur l'appareil.
+export const favorites = writable<string[]>([]);
+export const recent = writable<string[]>([]);
+let mineLoaded = false;
+kvGet<{ fav: string[]; recent: string[] }>('catalog-mine').then((v) => {
+  if (v) {
+    favorites.set(v.fav ?? []);
+    recent.set(v.recent ?? []);
+  }
+  mineLoaded = true;
+});
+let fav: string[] = [];
+let rec: string[] = [];
+const persist = () => mineLoaded && void kvSet('catalog-mine', { fav, recent: rec });
+favorites.subscribe((v) => { fav = v; persist(); });
+recent.subscribe((v) => { rec = v; persist(); });
+export function toggleFavorite(key: string): void {
+  favorites.update((l) => (l.includes(key) ? l.filter((x) => x !== key) : [key, ...l]));
+}
+export function markRecent(key: string): void {
+  recent.update((l) => [key, ...l.filter((x) => x !== key)].slice(0, 10));
 }

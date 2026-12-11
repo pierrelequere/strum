@@ -30,6 +30,12 @@
 <div class="page home">
   <h1 class="claim">Deux accords suffisent pour ta première chanson.</h1>
 
+  <a class="start" href={href('/bases')}>
+    <span class="label">Tu débutes ?</span>
+    <span class="start-t">Commence par les bases : les notes, les accords, le rythme.</span>
+    <span class="small muted">Sept petites leçons, environ dix minutes, avec des exemples à écouter. →</span>
+  </a>
+
   <div class="top">
     <section class="now" aria-labelledby="now-title">
       <p class="label">À jouer maintenant, {INSTRUMENT_AU[$instrument]}</p>
@@ -76,6 +82,12 @@
 </div>
 
 <style>
+  .start {
+    display: grid; gap: 0.25rem; margin-bottom: 2rem; padding: 1rem 1.25rem; max-width: 640px;
+    border: 1px solid var(--accent); box-shadow: inset 4px 0 0 var(--accent); color: var(--ink); text-decoration: none;
+  }
+  .start:hover { background: var(--paper-2); }
+  .start-t { font-family: var(--serif); font-size: var(--step-1); }
   .claim {
     font-size: var(--step-3);
     max-width: 22ch;

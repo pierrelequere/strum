@@ -2,10 +2,29 @@
   // Partition + tablature avec lecteur, via alphaTab (moteur open source, MPL-2.0),
   // l'équivalent de TuxGuitar dans le navigateur. Chargé seulement quand on en a besoin.
   import { onMount, onDestroy } from 'svelte';
-  import type { AlphaTabApi } from '@coderline/alphatab';
+  import type { AlphaTabApi, model } from '@coderline/alphatab';
 
   export type ScoreSource = { kind: 'tex'; text: string } | { kind: 'file'; data: ArrayBuffer; name: string };
-  let { source }: { source: ScoreSource } = $props();
+  let {
+    source,
+    onscore,
+    ontick,
+    onplaying
+  }: {
+    source: ScoreSource;
+    onscore?: (score: model.Score) => void;
+    ontick?: (tick: number) => void;
+    onplaying?: (playing: boolean) => void;
+  } = $props();
+
+  /** Place la lecture à une position (en ticks). */
+  export function seek(tick: number) {
+    if (api) api.tickPosition = tick;
+    ontick?.(tick);
+  }
+  export function toggle() {
+    api?.playPause();
+  }
 
   let host: HTMLElement;
   let viewport: HTMLElement;
@@ -50,12 +69,17 @@
         track = 0;
         meta = [score.title, score.artist].filter(Boolean).join(' — ');
         error = '';
+        onscore?.(score);
       });
+      api.playerPositionChanged.on((e) => ontick?.(e.currentTick));
       api.renderStarted.on(() => (status = 'Mise en page…'));
       api.renderFinished.on(() => (status = ''));
       api.soundFontLoad.on((e) => (sound = e.total ? Math.round((e.loaded / e.total) * 100) : 0));
       api.playerReady.on(() => (ready = true));
-      api.playerStateChanged.on((e) => (playing = e.state === alphaTab.synth.PlayerState.Playing));
+      api.playerStateChanged.on((e) => {
+        playing = e.state === alphaTab.synth.PlayerState.Playing;
+        onplaying?.(playing);
+      });
       api.error.on((e) => {
         error = 'Ce fichier n’a pas pu être lu. Formats pris en charge : Guitar Pro (.gp, .gp3, .gp4, .gp5, .gpx), MusicXML (.xml, .musicxml, .mxl).';
         status = '';
@@ -118,6 +142,18 @@
       <span class="kicker">Vitesse <span class="mono">{speed} %</span></span>
       <input type="range" min="40" max="150" step="5" bind:value={speed} />
     </label>
+    {#if tracks.length > 1}
+      <label class="f">
+        <span class="kicker">Piste affichée</span>
+        <select value={track} onchange={(e) => pickTrack(Number(e.currentTarget.value))}>
+          {#each tracks as t}<option value={t.index}>{t.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
+  </div>
+  <details class="more">
+    <summary class="small">Plus d'options</summary>
+    <div class="bar">
     <label class="check small"><input type="checkbox" bind:checked={metronome} /> Métronome</label>
     <label class="check small"><input type="checkbox" bind:checked={countIn} /> Décompte</label>
     <label class="check small"><input type="checkbox" bind:checked={loop} /> Boucle</label>
@@ -130,15 +166,8 @@
       <button class="chip" onclick={() => zoom(-0.1)} aria-label="Réduire">−</button>
       <button class="chip" onclick={() => zoom(0.1)} aria-label="Agrandir">+</button>
     </div>
-    {#if tracks.length > 1}
-      <label class="f">
-        <span class="kicker">Piste</span>
-        <select value={track} onchange={(e) => pickTrack(Number(e.currentTarget.value))}>
-          {#each tracks as t}<option value={t.index}>{t.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
-  </div>
+    </div>
+  </details>
   {#if meta}<p class="small muted">{meta}</p>{/if}
   {#if status}<p class="small muted" role="status">{status}</p>{/if}
   {#if error}<p class="small warn" role="alert">{error}</p>{/if}
@@ -149,6 +178,7 @@
 </div>
 
 <style>
+  .more summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--ink-2); }
   .score { display: grid; gap: 0.6rem; }
   .bar { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: end; }
   .f { display: grid; gap: 0.15rem; min-width: 140px; }

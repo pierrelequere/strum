@@ -38,3 +38,12 @@ export async function removeScoreFile(id: string): Promise<void> {
   await kvSet('scores', list);
   await kvSet('score:' + id, null);
 }
+
+/** Remet un fichier retiré (pour « Annuler »), à sa place dans la liste. */
+export async function restoreScoreFile(entry: ScoreFile, data: ArrayBuffer, index: number): Promise<void> {
+  await kvSet('score:' + entry.id, data);
+  const list = current.filter((x) => x.id !== entry.id);
+  list.splice(Math.min(index, list.length), 0, entry);
+  scoreFiles.set(list);
+  await kvSet('scores', list);
+}

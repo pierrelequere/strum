@@ -360,3 +360,21 @@ export function detectionToChordPro(d: Detection, title: string, from: string): 
   }
   return out.join('\n');
 }
+
+/** L'accord qui sonne dans un court extrait (écoute en direct). « N » si c'est trop faible ou trop flou. */
+export async function instantChord(x: Float32Array, sr: number): Promise<string> {
+  if (x.length < 4096) return 'N';
+  let rms = 0;
+  for (let i = 0; i < x.length; i++) rms += x[i] * x[i];
+  if (Math.sqrt(rms / x.length) < 0.004) return 'N';
+  const spec = await chromagram(x, sr, () => {});
+  const c = new Float32Array(12), b = new Float32Array(12);
+  for (let f = 0; f < spec.chroma.length; f++) for (let k = 0; k < 12; k++) { c[k] += spec.chroma[f][k]; b[k] += spec.bass[f][k]; }
+  const cn = normalize(c), bn = normalize(b.map((v) => Math.max(0, v - Math.min(...b))));
+  let best = 'N', top = 0.55;
+  for (const m of MODELS) {
+    const s = cos(cn, normalize(m.v)) + OPTS.bassW * bn[m.root] - (m.name.endsWith('7') ? OPTS.seventh : 0);
+    if (s > top) { top = s; best = m.name; }
+  }
+  return best;
+}

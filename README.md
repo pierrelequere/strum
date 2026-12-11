@@ -10,7 +10,7 @@ Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagr
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
 - **Les bases** : un cours express par instrument (notes, accords, fondamentale, rythme), avec des exemples à écouter.
-- **Lecteur** : ouvre une chanson en MP3 (Koa l'écoute et trouve ses accords, sur l'appareil) ou un fichier Guitar Pro ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique, avec capodastre conseillé.
+- **Lecteur** : colle un lien YouTube ou ouvre une chanson en MP3 (Koa l'écoute et trouve ses accords, sur l'appareil) ou un fichier Guitar Pro ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique, avec capodastre conseillé.
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -106,6 +106,17 @@ Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : 
 ### Les bases : un cours express par instrument
 
 `/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.
+
+### Le Lecteur : les accords d'une vidéo YouTube
+
+On colle le lien d'une vidéo (watch, youtu.be, shorts, music…). La vidéo s'affiche dans le **lecteur officiel** (API IFrame, domaine youtube-nocookie). Koa **ne télécharge ni la vidéo ni son son** (ce que les conditions de YouTube interdisent, et qu'une page web ne peut pas faire) : il **écoute pendant la lecture**, une fois.
+
+- **Sur ordinateur** (Chrome, Edge) : « Écouter le son de cet onglet » utilise le partage d'écran du navigateur (`getDisplayMedia`, avec « Partager aussi l'audio »). Le son est propre et la vidéo reste audible.
+- **Sur téléphone**, ou au choix : par le micro (`getUserMedia`, sans annulation d'écho ni réduction de bruit).
+- Pendant l'écoute, l'accord entendu s'affiche en direct (`instantChord`, deux dernières secondes). À la fin de la vidéo (ou sur « Terminer »), `src/lib/livelisten.ts` analyse tout avec le moteur de `chorddetect.ts` : le son est découpé en passages continus (pause, saut ou changement de vitesse), chaque accord est daté **en temps de vidéo** en tenant compte de la vitesse de lecture, et un passage réécouté remplace l'ancien.
+- Ensuite, les accords défilent avec la vidéo (accord en cours, suivant, frise qui fait sauter la vidéo, capodastre conseillé, vitesse 50 à 100 %).
+- Koa garde seulement **le titre et les accords** (clé `videos`), jamais le son, qui reste en mémoire le temps de l'analyse. Avec « Sans garder », même les accords disparaissent à la fermeture. La grille peut être enregistrée dans « Les miennes », avec le lien de la vidéo.
+- Mesuré avec un lecteur simulé et un morceau de grille connue, capté en temps réel : accord juste 92 à 94 % du temps, à vitesse normale comme à 75 %.
 
 ### Le Lecteur : les accords d'une chanson à l'écoute
 

@@ -255,7 +255,8 @@
         </ul>
         <p class="small muted hint">
           Tu ne connais pas un accord ? Cherche-le dans <a href={href('/accords')} onclick={close}>Accords</a>.
-          Tu as un fichier Guitar Pro de la chanson ? Le <a href={href('/lecteur')} onclick={close}>Lecteur</a> te montre l'accord à jouer pendant la musique.
+          Tu as une vidéo YouTube ou un MP3 de la chanson ? Colle le lien ou ouvre le fichier dans le
+          <a href={href('/lecteur')} onclick={close}>Lecteur</a> : Koa l'écoute et trouve les accords.
         </p>
       </section>
 

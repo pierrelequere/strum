@@ -126,7 +126,12 @@ Crédits : alphaTab (MPL-2.0, CoderLine), police Bravura (SIL Open Font License)
 - **les paroles** : Paroles.net, Genius, Musixmatch ;
 - **l'écoute** : YouTube, Deezer, Spotify.
 
-Koa n'affiche, ne copie et ne stocke ni accords ni paroles de ces sites. Titres anglais : les chansons entrées dans le top 3 du Billboard Hot 100 depuis 1958, extraites du projet ouvert [utdata/rwd-billboard-data](https://github.com/utdata/rwd-billboard-data) (licence MIT) par `scripts/make_catalog.py`, dans `public/catalogue-en.json`. Titres français : une liste choisie à la main dans `src/lib/catalog.ts`.
+Koa n'affiche, ne copie et ne stocke ni accords ni paroles de ces sites.
+
+**Accords dans Koa** (filtre « ♪ Accords dans Koa », lien « ♪ Jouer ») :
+
+- **739 grilles du [McGill Billboard Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/)**, transcrites par des musicologues et publiées sous licence CC0 (Burgoyne, Wild et Fujinaga, « An Expert Ground Truth Set for Audio Chord Recognition and Music Analysis », ISMIR 2011). `scripts/make_mcgill.py` les convertit en `public/accords-billboard.json` : parties traduites (Couplet, Refrain, Pont…), accords enrichis ramenés à leur forme simple (C:maj(9) → Cadd9, C:13 → C7…), tempo calculé à partir des minutages. Elles sont rattachées à la chanson du catalogue (même titre, même artiste) ou ajoutées au catalogue. `src/lib/billboard.ts` en fait une grille ChordPro jouée par le lecteur de chansons (`/chanson/bb-<n>`), dans la tonalité la plus facile pour l'instrument.
+- **Tes grilles** : pour les autres chansons (la chanson française en particulier), la fiche propose de coller une page d'accords ou de taper les accords. `src/lib/paste.ts` ne garde que les accords (notation anglaise ou française : Lam, Sol7…) et les noms des parties, jette les lignes de paroles, et enregistre la grille sur l'appareil, dans « Les miennes ». Titres anglais : les chansons entrées dans le top 3 du Billboard Hot 100 depuis 1958, extraites du projet ouvert [utdata/rwd-billboard-data](https://github.com/utdata/rwd-billboard-data) (licence MIT) par `scripts/make_catalog.py`, dans `public/catalogue-en.json`. Titres français : une liste choisie à la main dans `src/lib/catalog.ts`.
 
 ### Chansons récentes : « tes paroles, nos accords »
 

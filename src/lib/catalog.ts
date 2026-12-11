@@ -3,6 +3,7 @@
 
 import { writable } from 'svelte/store';
 import { kvGet, kvSet } from './db';
+import { loadBillboard, bbId } from './billboard';
 
 export interface CatalogSong {
   title: string;
@@ -122,22 +123,37 @@ export interface FullSong extends CatalogSong {
   year?: number;
 }
 let full: Promise<FullSong[]> | null = null;
+const matchKey = (title: string, artist: string) =>
+  norm(title.replace(/\(.*?\)/g, '')).replace(/[^a-z0-9]/g, '') +
+  '|' +
+  norm(artist.split(/,|&| feat\.?| featuring| and | with /i)[0]).replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+
 export function loadCatalog(): Promise<FullSong[]> {
   if (full) return full;
-  full = fetch(import.meta.env.BASE_URL + 'catalogue-en.json')
+  const rowsP = fetch(import.meta.env.BASE_URL + 'catalogue-en.json')
     .then((r) => (r.ok ? (r.json() as Promise<[string, string, number][]>) : []))
-    .catch(() => [] as [string, string, number][])
-    .then((rows) => {
-      const seen = new Set(CATALOG.map((c) => norm(c.title + '|' + c.artist)));
-      const extra: FullSong[] = [];
-      for (const [title, artist, year] of rows) {
-        const k = norm(title + '|' + artist);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        extra.push({ title, artist, year, lang: 'en' });
-      }
-      return [...CATALOG, ...extra];
+    .catch(() => [] as [string, string, number][]);
+  full = Promise.all([rowsP, loadBillboard()]).then(([rows, bb]) => {
+    const seen = new Set(CATALOG.map((c) => norm(c.title + '|' + c.artist)));
+    const list: FullSong[] = CATALOG.map((c) => ({ ...c }));
+    for (const [title, artist, year] of rows) {
+      const k = norm(title + '|' + artist);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      list.push({ title, artist, year, lang: 'en' });
+    }
+    // Les grilles du McGill Billboard Project : rattachées à la chanson du catalogue (même titre, même artiste),
+    // ou ajoutées au catalogue si elle n'y est pas encore.
+    const byMatch = new Map(list.map((s) => [matchKey(s.title, s.artist), s]));
+    bb.forEach((x, i) => {
+      const hit = byMatch.get(matchKey(x.t, x.a));
+      if (hit) {
+        hit.grid ??= bbId(i);
+        hit.year ??= x.y;
+      } else list.push({ title: x.t, artist: x.a, year: x.y, lang: 'en', grid: bbId(i) });
     });
+    return list;
+  });
   return full;
 }
 export type Sort = 'default' | 'title' | 'artist' | 'new' | 'old';
@@ -146,6 +162,7 @@ export interface Filters {
   lang: 'all' | 'fr' | 'en';
   decade?: number | null; // 1960 pour les années 60
   only?: Set<string> | null; // « Ma liste »
+  withChords?: boolean; // seulement les chansons dont Koa a les accords
   sort?: Sort;
 }
 export function filterSongs(list: FullSong[], query: string | Filters, lang: 'all' | 'fr' | 'en' = 'all'): FullSong[] {
@@ -156,6 +173,7 @@ export function filterSongs(list: FullSong[], query: string | Filters, lang: 'al
       (f.lang === 'all' || s.lang === f.lang) &&
       (!f.decade || (s.year !== undefined && Math.floor(s.year / 10) * 10 === f.decade)) &&
       (!f.only || f.only.has(songKey(s))) &&
+      (!f.withChords || !!s.grid) &&
       words.every((w) => norm(s.title + ' ' + s.artist + ' ' + (s.year ?? '')).includes(w))
   );
   const by = (k: (s: FullSong) => string) => (a: FullSong, b: FullSong) => k(a).localeCompare(k(b), 'fr', { sensitivity: 'base' });

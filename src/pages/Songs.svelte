@@ -71,7 +71,10 @@
 <div class="page">
   <header class="page-head">
     <h1>Chansons</h1>
-    <p class="catalog-link"><a class="btn-quiet" href={href('/catalogue')}>Chercher parmi plus de 2 000 autres chansons</a></p>
+    <p class="catalog-link">
+      <a class="btn" href={href('/catalogue?accords=1')}>♪ Plus de 700 chansons avec leurs accords</a>
+      <a class="btn-quiet" href={href('/catalogue')}>Tout le catalogue (plus de 2 000 chansons)</a>
+    </p>
     <p class="lede">De la plus simple à la plus difficile {INSTRUMENT_AU[$prefs.instrument]}, selon le nombre d'accords, leur difficulté et la vitesse des changements.</p>
   </header>
 

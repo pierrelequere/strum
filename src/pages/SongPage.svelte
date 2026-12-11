@@ -7,10 +7,27 @@
   import Scribble from '../components/Scribble.svelte';
   import LyricsMerge from '../components/LyricsMerge.svelte';
 
+  import { bbSong } from '../lib/billboard';
+  import type { Song } from '../lib/chordpro';
+
   let ready = $state(false);
   songsReady.then(() => (ready = true));
 
-  const song = $derived($allSongs.find((s) => s.id === $route.params.id));
+  // Les grilles du catalogue (McGill Billboard, « bb-123 ») se chargent à la demande.
+  const isBB = $derived(/^bb-\d+$/.test($route.params.id ?? ''));
+  let bb = $state<Song | null>(null);
+  let bbDone = $state(false);
+  $effect(() => {
+    const id = $route.params.id ?? '';
+    const inst = $prefs.instrument;
+    if (!/^bb-\d+$/.test(id)) return;
+    bbDone = false;
+    bbSong(Number(id.slice(3)), inst).then((s) => {
+      bb = s;
+      bbDone = true;
+    });
+  });
+  const song = $derived(isBB ? (bb?.id === $route.params.id && bb.instrument === $prefs.instrument ? bb : null) : $allSongs.find((s) => s.id === $route.params.id));
   let stage = $state<'prep' | 'play'>('prep');
 
   const knownSet = $derived($knownChords);
@@ -30,7 +47,7 @@
 
 {#if !song}
   <div class="page">
-    {#if ready}
+    {#if isBB ? bbDone : ready}
       <h1>Chanson introuvable</h1>
       <p class="muted" style="margin-top:1rem">Elle a peut-être été retirée. <a href={href('/chansons')}>Retour aux chansons</a>.</p>
     {:else}
@@ -40,20 +57,20 @@
 {:else}
   <div class="page song">
     <header class="head">
-      <a class="back small" href={href('/chansons')}>← Chansons</a>
+      <a class="back small" href={href(isBB ? '/catalogue' : '/chansons')}>← {isBB ? 'Catalogue' : 'Chansons'}</a>
       <h1>{song.title}</h1>
       <p class="meta mono small">
         {song.artist}{song.artist ? ' · ' : ''}{song.level.label} · {song.chords.length} accords · {song.tempo} bpm · {song.level.rhythm}
       </p>
       {#if song.grid || song.link}
         <p class="flags small">
-          {#if song.grid}<span class="tag">Grille d'accords, sans paroles</span>{/if}
+          {#if song.grid}<span class="tag">{isBB ? 'Accords transcrits par le McGill Billboard Project (CC0)' : "Grille d'accords, sans paroles"}</span>{/if}
           {#if song.from}<span class="tag">Avec tes paroles, sur cet appareil</span>{/if}
           {#if song.link}<a href={song.link} target="_blank" rel="noopener">Écouter la version officielle</a>{/if}
           {#if song.grid}
             <span class="lyr">Paroles :
               {#each lyricsSitesFor({ lang: 'en' }) as site}
-                <a href={site.url({ title: song.title, artist: song.artist ?? '' })} target="_blank" rel="noopener noreferrer" aria-label="Paroles de {song.title} sur {site.name} (nouvel onglet)">{site.name} ↗</a>
+                <a href={site.url({ title: song.title, artist: (song.artist ?? '').replace(/\s*\(.*\)$/, '') })} target="_blank" rel="noopener noreferrer" aria-label="Paroles de {song.title} sur {site.name} (nouvel onglet)">{site.name} ↗</a>
               {/each}
             </span>
           {/if}

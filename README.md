@@ -10,7 +10,7 @@ Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagr
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
 - **Les bases** : un cours express par instrument (notes, accords, fondamentale, rythme), avec des exemples à écouter.
-- **Lecteur** : ouvre un fichier Guitar Pro ou MusicXML ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique.
+- **Lecteur** : ouvre une chanson en MP3 (Koa l'écoute et trouve ses accords, sur l'appareil) ou un fichier Guitar Pro ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique, avec capodastre conseillé.
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -106,6 +106,21 @@ Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : 
 ### Les bases : un cours express par instrument
 
 `/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.
+
+### Le Lecteur : les accords d'une chanson à l'écoute
+
+`/lecteur` ouvre aussi un enregistrement (MP3, M4A, AAC, WAV, OGG, Opus, FLAC ; 60 Mo au plus). Koa l'écoute **sur l'appareil** (rien n'est envoyé) et trouve ses accords, puis les montre pendant la lecture : accord en cours en grand, suivant avec le nombre de temps avant le changement, frise cliquable pour réécouter un passage, vitesse 60 à 100 % sans changer la hauteur, et suggestion de **capodastre** quand la tonalité est difficile pour l'instrument (Si♭ Mi♭ Fa7 → capo 3 : Sol Do Ré7). La grille peut être enregistrée dans « Les miennes ».
+
+`src/lib/chorddetect.ts`, sans dépendance :
+
+1. décodage par le navigateur, passage en mono à 11 025 Hz (OfflineAudioContext) ;
+2. estimation de l'accordage (pics du spectre, moyenne circulaire de l'écart au demi-ton) ;
+3. chromagramme (FFT 4 096 points, pas de 1 024) pour les médiums-aigus et pour la basse ;
+4. tempo et temps par flux spectral et autocorrélation (avec les multiples du temps) ;
+5. un accord par temps parmi 36 modèles (majeur, mineur, septième), fondamentale renforcée par la basse, lissage par Viterbi ;
+6. instant exact de chaque changement recherché trame par trame ; mesures de 4 temps calées sur les changements.
+
+Sur des morceaux de test dont la grille est connue (guitare grattée, basse, mélodie, batterie, de 76 à 140 bpm, y compris désaccordés d'un tiers de demi-ton), l'accord juste est trouvé 91 à 97 % du temps. L'analyse prend moins d'une seconde pour deux minutes de musique. L'analyse est gardée avec le fichier (clé `analysis:<id>`). `src/components/ChordFollow.svelte` affiche l'accord en cours pour les enregistrements comme pour les fichiers Guitar Pro.
 
 ### Le Lecteur : les accords d'un fichier Guitar Pro, au fil de la musique
 

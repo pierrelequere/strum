@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr" data-theme="carnet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koa — le ukulélé, chanson après chanson</title>
+<meta name="description" content="Apprends le ukulélé avec de vraies chansons : accords dessinés avec soin, lecteur qui défile au tempo, exercices, accordeur. Gratuit, sans compte, utilisable hors ligne.">
+<meta name="theme-color" content="#F4EFE6">
+<link rel="icon" href="/strum/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/strum/apple-touch-icon.png">
+<script>
+  // Thème appliqué avant l'affichage, pour éviter un flash.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('koa-theme'); } catch (e) {}
+    if (t !== 'carnet' && t !== 'nuit' && t !== 'plage') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'nuit' : 'carnet';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+  <script type="module" crossorigin src="/strum/assets/index-CzLrNXf7.js"></script>
+  <link rel="stylesheet" crossorigin href="/strum/assets/index-CPGGusT2.css">
+  <link rel="preload" as="font" type="font/woff2" crossorigin="" href="/strum/assets/fraunces-latin-opsz-normal-DihXLNYH.woff2">
+  <link rel="preload" as="font" type="font/woff2" crossorigin="" href="/strum/assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2">
+<link rel="manifest" href="/strum/manifest.webmanifest"></head>
+<body>
+<div id="app"></div>
+<noscript><p style="padding:2rem;font-family:Georgia,serif">Koa a besoin de JavaScript pour jouer les accords et faire défiler les chansons.</p></noscript>
+</body>
+</html>

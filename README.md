@@ -53,7 +53,7 @@ Koa peut vivre dans un sous-dossier grâce à la variable `BASE` :
 npm run build:gh   # BASE=/koa/ et copie index.html en 404.html
 ```
 
-Publie ensuite le contenu de `dist/` dans un dépôt nommé `koa` (branche `main` ou `gh-pages`), puis active **Settings → Pages**. Le site sera sur `https://<compte>.github.io/koa/`. Pour un autre nom de dépôt, change `/koa/` dans le script `build:gh` du `package.json`. Sous Windows, lance plutôt `set BASE=/koa/&& npx vite build` puis copie `dist/index.html` en `dist/404.html`.
+Publie ensuite le contenu de `dist/` sur la branche `main` du dépôt `strum` (le code source vit sur la branche `source`). Le site est sur `https://pierrelequere.github.io/strum/`. Pour un autre nom de dépôt, change `/strum/` dans le script `build:gh` du `package.json`. Sous Windows, lance plutôt `set BASE=/strum/&& npx vite build` puis copie `dist/index.html` en `dist/404.html`.
 
 ## Structure
 

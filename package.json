@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "icons": "node scripts/icons.mjs",
-    "build:gh": "BASE=/koa/ vite build && cp dist/index.html dist/404.html"
+    "build:gh": "BASE=/strum/ vite build && cp dist/index.html dist/404.html"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

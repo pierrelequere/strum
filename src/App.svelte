@@ -6,6 +6,7 @@
   import Home from './pages/Home.svelte';
   import Chords from './pages/Chords.svelte';
   import Songs from './pages/Songs.svelte';
+  import Studio from './pages/Studio.svelte';
   import SongPage from './pages/SongPage.svelte';
   import Exercises from './pages/Exercises.svelte';
   import Tools from './pages/Tools.svelte';
@@ -19,6 +20,7 @@
     accords: Chords,
     chansons: Songs,
     chanson: SongPage,
+    studio: Studio,
     exercices: Exercises,
     outils: Tools,
     progres: Progress,
@@ -28,6 +30,7 @@
   const nav = [
     { name: 'accords', path: '/accords', label: 'Accords' },
     { name: 'chansons', path: '/chansons', label: 'Chansons' },
+    { name: 'studio', path: '/studio', label: 'Studio' },
     { name: 'exercices', path: '/exercices', label: 'Exercices' },
     { name: 'outils', path: '/outils', label: 'Outils' },
     { name: 'progres', path: '/progres', label: 'Progrès' },
@@ -35,7 +38,7 @@
   ];
   const titles: Record<string, string> = {
     home: 'Koa — ukulélé et guitare, chanson après chanson',
-    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', exercices: 'Exercices · Koa',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', studio: 'Studio · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
 

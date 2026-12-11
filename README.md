@@ -9,6 +9,7 @@ Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagr
 - **Lecteur** : accords au-dessus des syllabes, défilement au tempo, accord en cours et suivant en grand, compte à rebours avant chaque changement, tempo de 40 % à 100 %, boucle sur un passage, transposition avec suggestion de la tonalité la plus facile, écran « Ce qu'il te faut », écran maintenu allumé (Wake Lock).
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
+- **Studio** : compose tes chansons (accords, paroles, tablature), écoute-les, exporte-les en ChordPro ou en tablature texte.
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -97,6 +98,17 @@ koa/
 | When the Saints Go Marching In | Traditionnel | C G7 C7 F |
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
+
+### Le Studio : composer ses propres chansons
+
+`/studio` permet d'écrire ses chansons, pour la guitare ou le ukulélé :
+
+- **Grille et paroles** : des parties (couplet, refrain…), des lignes de paroles, et sous chaque ligne des mesures avec un accord, ou deux (le second à mi-mesure).
+- **Tablature** : chaque mesure a sa grille cordes × croches. On touche une case puis un numéro (pavé tactile ou clavier : chiffres, flèches, Retour arrière). « Arpège depuis l'accord » remplit la mesure à partir du doigté.
+- **Lecteur** : la tablature et les accords grattés sont joués ensemble, avec métronome, tempo réglable et boucle sur une partie. Un curseur suit la lecture.
+- **Exports** : « Ouvrir dans le lecteur » ajoute la chanson à « Les miennes » (remplacée à chaque nouvel envoi), téléchargement en ChordPro (`.cho`), tablature en texte (`.txt`) à télécharger ou à copier.
+
+Les compositions sont enregistrées dans IndexedDB (clé `studio`) et le code est dans `src/lib/studio.ts`, `src/pages/Studio.svelte` et `src/components/TabEditor.svelte`. Une composition appartient à son auteur : c'est la seule façon d'avoir paroles et accords complets qu'on peut afficher et partager sans autorisation.
 
 ### Chansons récentes : « tes paroles, nos accords »
 

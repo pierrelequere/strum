@@ -50,7 +50,7 @@ En ligne de commande : `npx vercel` puis `npx vercel --prod`.
 Koa peut vivre dans un sous-dossier grâce à la variable `BASE` :
 
 ```bash
-npm run build:gh   # BASE=/koa/ et copie index.html en 404.html
+npm run build:gh   # BASE=/strum/ et copie index.html en 404.html
 ```
 
 Publie ensuite le contenu de `dist/` sur la branche `main` du dépôt `strum` (le code source vit sur la branche `source`). Le site est sur `https://pierrelequere.github.io/strum/`. Pour un autre nom de dépôt, change `/strum/` dans le script `build:gh` du `package.json`. Sous Windows, lance plutôt `set BASE=/strum/&& npx vite build` puis copie `dist/index.html` en `dist/404.html`.

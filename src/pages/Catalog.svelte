@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { href, route, navigate } from '../lib/router';
   import { extractChords, pastedToChordPro } from '../lib/paste';
-  import { allSongs, importSong } from '../lib/stores';
+  import { allSongs, importSong, addTempSong } from '../lib/stores';
   import {
     loadCatalog, filterSongs, lyricsSitesFor, chordSitesFor, LISTEN_SITES, CATALOG, DECADES, songKey,
     favorites, recent, toggleFavorite, markRecent, type FullSong, type Sort
@@ -53,9 +53,10 @@
   let pasteText = $state('');
   let pasteBeats = $state(4);
   const pasted = $derived(extractChords(pasteText));
-  async function savePasted(s: FullSong) {
+  async function savePasted(s: FullSong, temporary = false) {
     if (!pasted.count) return;
-    const song = await importSong(pastedToChordPro(pasted, s.title, s.artist, pasteBeats, 90, 'catalogue:' + songKey(s)));
+    const cho = pastedToChordPro(pasted, s.title, s.artist, pasteBeats, 90, (temporary ? 'temp:' : 'catalogue:') + songKey(s));
+    const song = temporary ? addTempSong(cho) : await importSong(cho);
     pasteText = '';
     close();
     navigate('/chanson/' + song.id);
@@ -234,7 +235,10 @@
                 {pasted.count ? `${pasted.count} accords trouvés : ${[...new Set(pasted.sections.flatMap((x) => x.chords))].join(', ')}` : 'Aucun accord reconnu pour l’instant. Exemples : Am, F, C7, ou Lam, Fa, Do7.'}
               </p>
             {/if}
-            <button class="btn" disabled={!pasted.count} onclick={() => savePasted(s)}>Créer ma grille et jouer</button>
+            <div class="row">
+              <button class="btn" disabled={!pasted.count} onclick={() => savePasted(s)}>Créer ma grille et jouer</button>
+              <button class="btn-quiet" disabled={!pasted.count} onclick={() => savePasted(s, true)}>Jouer sans enregistrer</button>
+            </div>
           </details>
         {/if}
         <p class="small kicker sub">Les accords sur les sites spécialisés</p>

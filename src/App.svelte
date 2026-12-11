@@ -3,6 +3,7 @@
   import { route, linkHandler, href } from './lib/router';
   import { theme, instrument, setInstrument } from './lib/stores';
   import InstallPrompt from './components/InstallPrompt.svelte';
+  import { account } from './lib/google';
   import Home from './pages/Home.svelte';
   import Chords from './pages/Chords.svelte';
   import Songs from './pages/Songs.svelte';
@@ -110,8 +111,9 @@
       <a href={href('/outils')} aria-current={$route.name === 'outils' ? 'page' : undefined} aria-label="Accordeur et métronome" title="Accordeur et métronome">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 3v8a3 3 0 0 0 6 0V3M12 14v7M8 21h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
       </a>
-      <a href={href('/reglages')} aria-current={$route.name === 'reglages' ? 'page' : undefined} aria-label="Réglages" title="Réglages">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+      <a href={href('/reglages')} aria-current={$route.name === 'reglages' ? 'page' : undefined} aria-label={$account ? `Réglages et compte (${$account.name})` : 'Réglages'} title="Réglages">
+        {#if $account?.picture}<img class="avatar" src={$account.picture} alt="" width="26" height="26" referrerpolicy="no-referrer" />{:else}
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>{/if}
       </a>
     </div>
   </div>
@@ -156,6 +158,7 @@
     font: 500 1.5rem/1 var(--serif); font-variation-settings: 'opsz' 72;
     color: var(--ink); text-decoration: none; min-height: 44px; flex: none;
   }
+  .avatar { border-radius: 50%; }
   .icons { display: flex; gap: 0.15rem; flex: none; }
   .icons a { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ink-2); }
   .icons a:hover, .icons a[aria-current='page'] { color: var(--ink); }

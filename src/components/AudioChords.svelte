@@ -6,10 +6,10 @@
   import { detectChords, detectionToChordPro, ANALYSIS_RATE, type Detection } from '../lib/chorddetect';
   import { kvGet, kvSet } from '../lib/db';
   import { audio as audioCtx } from '../lib/audio';
-  import { importSong, instrument } from '../lib/stores';
+  import { importSong, addTempSong, instrument } from '../lib/stores';
   import { navigate } from '../lib/router';
 
-  let { id, name, data }: { id: string; name: string; data: ArrayBuffer } = $props();
+  let { id, name, data, temporary = false }: { id: string; name: string; data: ArrayBuffer; temporary?: boolean } = $props();
 
   const VERSION = 1; // à augmenter si l'analyse change
   let detection = $state<Detection | null>(null);
@@ -26,7 +26,7 @@
 
   async function analyse() {
     try {
-      const cached = await kvGet<{ v: number; d: Detection }>('analysis:' + id);
+      const cached = temporary ? null : await kvGet<{ v: number; d: Detection }>('analysis:' + id);
       if (cached?.v === VERSION) { detection = cached.d; return; }
       step = 'Lecture du fichier…';
       const decoded = await audioCtx().decodeAudioData(data.slice(0));
@@ -40,7 +40,7 @@
       step = 'Écoute des accords…';
       const d = await detectChords(mono, ANALYSIS_RATE, (p) => (progress = p));
       detection = d;
-      void kvSet('analysis:' + id, { v: VERSION, d: $state.snapshot(d) });
+      if (!temporary) void kvSet('analysis:' + id, { v: VERSION, d: $state.snapshot(d) });
     } catch (e) {
       console.warn(e);
       error = 'Ce fichier n’a pas pu être lu. Essaie un MP3, un M4A, un WAV ou un OGG.';
@@ -82,6 +82,11 @@
     const title = name.replace(/\.[^.]+$/, '');
     const song = await importSong(detectionToChordPro(detection, title, 'audio:' + id));
     saved = song.id;
+  }
+  function playTemp() {
+    if (!detection) return;
+    const song = addTempSong(detectionToChordPro(detection, name.replace(/\.[^.]+$/, ''), 'audio:' + id));
+    navigate('/chanson/' + song.id);
   }
   const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 </script>
@@ -142,6 +147,7 @@
       <span class="small muted">Enregistrée dans « Les miennes ».</span>
     {:else}
       <button class="btn-quiet" onclick={save}>Enregistrer la grille dans mes chansons</button>
+      <button class="btn-quiet" onclick={playTemp}>Ouvrir la grille sans l'enregistrer</button>
     {/if}
   </div>
 {/if}

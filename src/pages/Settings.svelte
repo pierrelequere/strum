@@ -2,6 +2,7 @@
   import { theme, chooseTheme, prefs, progress, setInstrument, type ThemeName } from '../lib/stores';
   import { wipeAll } from '../lib/db';
   import ChordDiagram from '../components/ChordDiagram.svelte';
+  import GoogleAccount from '../components/GoogleAccount.svelte';
 
   const THEMES: { id: ThemeName; name: string; desc: string; paper: string; ink: string; accent: string; wood: string }[] = [
     { id: 'carnet', name: 'Carnet', desc: 'Crème et encre. Le thème par défaut.', paper: '#F4EFE6', ink: '#1C1A17', accent: '#B5452E', wood: '#A0522D' },
@@ -43,8 +44,13 @@
 <div class="page">
   <header class="page-head">
     <h1>Réglages</h1>
-    <p class="lede">Tout est enregistré sur cet appareil. Il n'y a pas de compte.</p>
+    <p class="lede">Tout est enregistré sur cet appareil. Le compte Google est facultatif : il sert seulement à retrouver tes données sur tes autres appareils.</p>
   </header>
+
+  <section class="section" id="compte" aria-labelledby="t-acct">
+    <div class="section-title"><h2 id="t-acct">Compte</h2></div>
+    <GoogleAccount />
+  </section>
 
   <section class="section" aria-labelledby="t-inst">
     <div class="section-title"><h2 id="t-inst">Instrument</h2></div>

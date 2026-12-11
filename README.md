@@ -184,6 +184,21 @@ Pour ajouter une grille : un fichier `src/songs/g-<nom>.cho` avec `{x_grid: true
 - Directives reconnues : `title` (`t`), `subtitle` (`st`), `artist`, `key`, `tempo`, `time`, `comment` (`c`), `start_of_chorus` / `end_of_chorus` (`soc` / `eoc`), `start_of_verse` (`sov`), et les extensions `x_strum` (rythme conseillé) et `x_note` (conseil affiché avant la chanson).
 - Pour ajouter une chanson au livre, dépose un fichier `.cho` dans `src/songs/`. Elle apparaît dans la bibliothèque et sur le chemin de progression, triée par difficulté.
 
+## Connexion avec Google (facultative)
+
+Elle sert uniquement à **synchroniser** entre appareils : réglages, progression, chansons enregistrées et « Ma liste » sont copiés dans le dossier caché de l'application du Google Drive de la personne (`appDataFolder`, portée `drive.appdata`). Koa ne voit aucun autre fichier, n'a pas de serveur, et le jeton d'accès reste en mémoire (seuls le nom, l'e-mail et la photo sont gardés dans `localStorage`). La fusion garde toujours le meilleur des deux côtés : accords et chansons connus réunis, records et scores au maximum, chansons ajoutées. Les fichiers audio et les partitions ne sont pas envoyés. Code : `src/lib/google.ts`, `src/components/GoogleAccount.svelte`.
+
+Pour l'activer :
+
+1. Console Google Cloud › créer un projet › API et services › **activer l'API Google Drive**.
+2. Écran de consentement OAuth : type « Externe », portées `openid`, `email`, `profile` et `.../auth/drive.appdata`. En mode « Test », ajouter les adresses autorisées (utilisateurs test).
+3. Identifiants › Créer › **ID client OAuth** › « Application Web », origine JavaScript autorisée : `https://pierrelequere.github.io` (et `http://localhost:5173` pour le développement).
+4. Mettre l'identifiant dans `.env` (`VITE_GOOGLE_CLIENT_ID=…`, voir `.env.example`) puis reconstruire et republier. L'identifiant client n'est pas un secret : il est visible dans le site.
+
+## Morceaux temporaires
+
+Dans le Lecteur, « Ouvrir sans garder » lit un fichier (audio ou partition) sans l'enregistrer : il reste en mémoire pendant la séance et disparaît à la fermeture de Koa, son analyse n'est pas gardée non plus. Une grille trouvée à l'écoute ou collée depuis le catalogue peut aussi être jouée « sans l'enregistrer » ; la page de la chanson propose alors « Le garder ».
+
 ## Notes techniques
 
 - **Doigtés** : les accords courants viennent d'une table « comme dans les méthodes », une par instrument ; les autres sont trouvés par une recherche sur le manche (fenêtre de 4 cases, notes obligatoires présentes, doigts attribués automatiquement, barré détecté ; à la guitare, la basse est la fondamentale et seules les cordes graves peuvent être étouffées). Les 384 doigtés (192 par instrument) ont été vérifiés note par note.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { route, href } from '../lib/router';
-  import { allSongs, songsReady, knownChords, toggleKnownChord, prefs } from '../lib/stores';
+  import { allSongs, songsReady, knownChords, toggleKnownChord, prefs, isTempSong, importSong, removeTempSong } from '../lib/stores';
+  import { navigate } from '../lib/router';
   import { chordFrName, chordShape, FINGER_NAMES } from '../lib/theory';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import SongPlayer from '../components/SongPlayer.svelte';
@@ -62,6 +63,12 @@
       <p class="meta mono small">
         {song.artist}{song.artist ? ' · ' : ''}{song.level.label} · {song.chords.length} accords · {song.tempo} bpm · {song.level.rhythm}
       </p>
+      {#if isTempSong(song.id)}
+        <p class="temp small">
+          Morceau temporaire : il n'est pas enregistré et disparaîtra quand tu fermeras Koa.
+          <button class="btn-quiet" onclick={async () => { const s = song!; const kept = await importSong(s.source.replace(/\{x_from: temp:/, '{x_from: catalogue:')); removeTempSong(s.id); navigate('/chanson/' + kept.id, true); }}>Le garder</button>
+        </p>
+      {/if}
       {#if song.grid || song.link}
         <p class="flags small">
           {#if song.grid}<span class="tag">{isBB ? 'Accords transcrits par le McGill Billboard Project (CC0)' : "Grille d'accords, sans paroles"}</span>{/if}
@@ -134,6 +141,7 @@
 {/if}
 
 <style>
+  .temp { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.75rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--rule-strong); color: var(--ink-2); }
   .lyr { display: inline-flex; flex-wrap: wrap; gap: 0 0.6rem; align-items: center; }
   .head { display: grid; gap: 0.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--rule-strong); }
   .back { color: var(--ink-2); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; width: fit-content; }

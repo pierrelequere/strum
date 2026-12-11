@@ -54,3 +54,19 @@ export async function restoreScoreFile(entry: ScoreFile, data: ArrayBuffer, inde
   scoreFiles.set(list);
   await kvSet('scores', list);
 }
+
+/** Fichiers temporaires : en mémoire seulement, jamais enregistrés. Ils disparaissent quand on ferme Koa. */
+export const tempFiles = writable<{ entry: ScoreFile; data: ArrayBuffer }[]>([]);
+export const isTempFile = (id: string) => id.startsWith('t-');
+export async function addTempFile(file: File): Promise<ScoreFile> {
+  const audio = isAudio(file.name) || file.type.startsWith('audio/');
+  if (!audio && !SCORE_EXT.includes(file.name.split('.').pop()?.toLowerCase() ?? '')) throw new Error('Format non pris en charge. Ouvre un fichier Guitar Pro, MusicXML ou audio (MP3, M4A, WAV…).');
+  if (file.size > 200 * 1024 * 1024) throw new Error('Ce fichier dépasse 200 Mo.');
+  const entry: ScoreFile = { id: 't-' + Math.random().toString(36).slice(2, 9), name: file.name, size: file.size, added: Date.now() };
+  const data = await file.arrayBuffer();
+  tempFiles.update((l) => [{ entry, data }, ...l]);
+  return entry;
+}
+export function removeTempFile(id: string): void {
+  tempFiles.update((l) => l.filter((x) => x.entry.id !== id));
+}

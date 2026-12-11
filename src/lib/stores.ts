@@ -106,10 +106,40 @@ const BUILT_IN: Record<Instrument, Song[]> = {
 
 const storedSongs = writable<StoredSong[]>([]);
 export const songsReady = songsAll().then((list) => storedSongs.set(list.sort((a, b) => a.added - b.added)));
-export const allSongs = derived([storedSongs, instrument], ([stored, i]) => [
+/** Morceaux temporaires : gardés en mémoire seulement, ils disparaissent quand on ferme Koa. */
+const tempSongs = writable<StoredSong[]>([]);
+export const allSongs = derived([storedSongs, tempSongs, instrument], ([stored, temp, i]) => [
   ...BUILT_IN[i],
-  ...stored.map((s) => ({ ...parseChordPro(s.source, false, 0, i), id: s.id }))
+  ...stored.map((s) => ({ ...parseChordPro(s.source, false, 0, i), id: s.id })),
+  ...temp.map((s) => ({ ...parseChordPro(s.source, false, 0, i), id: s.id }))
 ]);
+export const isTempSong = (id: string) => id.startsWith('temp-');
+export function addTempSong(source: string): Song {
+  const song = parseChordPro(source, false, 0, get(instrument));
+  if (!song.events.length) throw new Error('Aucun accord trouvé.');
+  const taken = new Set(get(allSongs).map((s) => s.id));
+  let id = 'temp-' + song.id;
+  let n = 2;
+  while (taken.has(id)) id = `temp-${song.id}-${n++}`;
+  tempSongs.update((l) => [...l, { id, source, added: Date.now() }]);
+  return { ...song, id };
+}
+export function removeTempSong(id: string): void {
+  tempSongs.update((l) => l.filter((x) => x.id !== id));
+}
+/** Les chansons enregistrées (pour la sauvegarde Google Drive). */
+export function storedSongList(): StoredSong[] {
+  return get(storedSongs);
+}
+export const storedSongsStore = { subscribe: storedSongs.subscribe };
+/** Ajoute les chansons qui manquent (venues d'un autre appareil). */
+export async function mergeStoredSongs(list: StoredSong[]): Promise<number> {
+  const have = new Set(get(storedSongs).map((x) => x.id));
+  const add = list.filter((x) => x && x.id && x.source && !have.has(x.id));
+  for (const x of add) await songPut(x);
+  if (add.length) storedSongs.update((l) => [...l, ...add].sort((a, b) => a.added - b.added));
+  return add.length;
+}
 
 export async function importSong(source: string): Promise<Song> {
   const song = parseChordPro(source, false, 0, get(instrument));

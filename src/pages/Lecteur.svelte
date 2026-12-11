@@ -4,7 +4,7 @@
   import ScoreView from '../components/ScoreView.svelte';
   import ChordFollow from '../components/ChordFollow.svelte';
   import AudioChords from '../components/AudioChords.svelte';
-  import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, restoreScoreFile, ACCEPTED, isAudio, type ScoreFile } from '../lib/scores';
+  import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, restoreScoreFile, ACCEPTED, isAudio, tempFiles, addTempFile, removeTempFile, isTempFile, type ScoreFile } from '../lib/scores';
   import { extractChords, QUARTER, type ChordTrack } from '../lib/gpchords';
   import { instrument } from '../lib/stores';
 
@@ -29,20 +29,20 @@
   }
 
   // ── Fichiers ──────────────────────────────────────────────────────
-  async function onFile(e: Event) {
+  async function onFile(e: Event, temporary = false) {
     const input = e.currentTarget as HTMLInputElement;
     const f = input.files?.[0];
     input.value = '';
     if (!f) return;
     fileError = '';
     try {
-      await openFile(await addScoreFile(f));
+      await openFile(temporary ? await addTempFile(f) : await addScoreFile(f));
     } catch (err) {
       fileError = err instanceof Error ? err.message : 'Fichier illisible.';
     }
   }
   async function openFile(entry: ScoreFile) {
-    const data = await readScoreFile(entry.id);
+    const data = isTempFile(entry.id) ? $tempFiles.find((x) => x.entry.id === entry.id)?.data : await readScoreFile(entry.id);
     if (!data) { fileError = 'Fichier introuvable sur cet appareil.'; return; }
     chords = { events: [], source: 'none' };
     analysed = false;
@@ -134,6 +134,11 @@
         Ouvrir une chanson ou un fichier
         <input type="file" accept={ACCEPTED} onchange={onFile} />
       </label>
+      <label class="btn-quiet filepick">
+        Ouvrir sans garder
+        <input type="file" accept={ACCEPTED} onchange={(e) => onFile(e, true)} />
+      </label>
+      <p class="small muted">« Sans garder » : le morceau n'est pas enregistré, il disparaît quand tu fermes Koa.</p>
       <button class="btn-quiet" onclick={openExample}>Essayer avec « Au clair de la lune »</button>
       {#if fileError}<p class="small warn" role="alert">{fileError}</p>{/if}
 
@@ -153,7 +158,22 @@
         </div>
       {/if}
 
+      {#if $tempFiles.length}
+        <h3 class="sub">Pour cette séance <span class="small muted">(pas gardés)</span></h3>
+        <ul>
+          {#each $tempFiles as t (t.entry.id)}
+            <li class="fileitem temp">
+              <button class="item" aria-current={file?.entry.id === t.entry.id} onclick={() => openFile(t.entry)}>
+                <span class="t">{t.entry.name.replace(/\.[^.]+$/, '')}</span>
+                <span class="small muted">Temporaire · {isAudio(t.entry.name) ? 'Audio' : 'Partition'}</span>
+              </button>
+              <button class="mini del" onclick={() => { if (file?.entry.id === t.entry.id) file = null; removeTempFile(t.entry.id); }} aria-label="Fermer {t.entry.name}" title="Fermer">×</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {#if $scoreFiles.length}
+        {#if $tempFiles.length}<h3 class="sub">Gardés sur cet appareil</h3>{/if}
         <ul>
           {#each $scoreFiles as f (f.id)}
             <li class="fileitem">
@@ -177,10 +197,11 @@
     {#if file}
       <section class="main" id="lecture" aria-label="Lecture de {file.entry.name}">
         <h2 class="fname">{file.entry.name.replace(/\.[^.]+$/, '')}</h2>
+        {#if isTempFile(file.entry.id)}<p class="small tag-temp">Morceau temporaire : il n'est pas enregistré et disparaîtra quand tu fermeras Koa.</p>{/if}
 
         {#if isAudio(file.entry.name)}
           {#key file.entry.id}
-            <AudioChords id={file.entry.id} name={file.entry.name} data={file.data} />
+            <AudioChords id={file.entry.id} name={file.entry.name} data={file.data} temporary={isTempFile(file.entry.id)} />
           {/key}
         {:else if chords.events.length}
           <ChordFollow events={followEvents} {pos} beatLen={QUARTER} {playing} instrument={$instrument} ontoggle={() => view?.toggle()} onseek={(t) => view?.seek(t)} />
@@ -245,6 +266,9 @@
   .danger-btn:not(:disabled) { border-color: var(--accent); color: var(--accent-text); }
   .pick { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
   .warn { color: var(--accent-text); }
+  .sub { font: 600 var(--step--1) var(--sans); margin-top: 0.5rem; }
+  .temp .item .t { font-style: italic; }
+  .tag-temp { border-left: 3px solid var(--rule-strong); padding-left: 0.6rem; color: var(--ink-2); }
 
   .main { display: grid; gap: 1.25rem; min-width: 0; align-content: start; scroll-margin-top: calc(var(--header-h, 57px) + 1rem); }
   .fname { font-size: var(--step-3); }

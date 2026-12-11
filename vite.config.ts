@@ -37,9 +37,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Koa — le ukulélé, chanson après chanson',
+        name: 'Koa — ukulélé et guitare',
         short_name: 'Koa',
-        description: 'Apprendre le ukulélé avec de vraies chansons. Accords, lecteur de chansons, exercices, accordeur. Fonctionne hors ligne.',
+        description: 'Apprendre le ukulélé ou la guitare avec de vraies chansons. Accords, lecteur de chansons, exercices, accordeur. Fonctionne hors ligne.',
         lang: 'fr',
         dir: 'ltr',
         start_url: base,

@@ -1,34 +1,31 @@
 <script lang="ts">
   import { href } from '../lib/router';
-  import { pathOrder, progress, unlocked, allSongs, toggleKnownSong } from '../lib/stores';
+  import { pathOrder, knownChords, knownSongs as knownSongsStore, records, unlocked, allSongs, toggleKnownSong } from '../lib/stores';
   import { chordFrName } from '../lib/theory';
 
   const W = 640;
   const GAP = 132;
   // Un chemin dessiné à la main : les étapes zigzaguent, la ligne tremble un peu.
-  const nodes = pathOrder.map((s, i) => ({
+  const nodes = $derived($pathOrder.map((s, i) => ({
     song: s,
     x: [170, 430, 250, 470, 150, 380, 220, 450][i % 8],
     y: 70 + i * GAP
-  }));
-  const H = 70 + (nodes.length - 1) * GAP + 90;
+  })));
+  const H = $derived(70 + (nodes.length - 1) * GAP + 90);
   function wobble(i: number) {
     const a = nodes[i];
     const b = nodes[i + 1];
     const mx = (a.x + b.x) / 2 + (i % 2 ? 46 : -46);
     return `M${a.x} ${a.y + 18} C ${a.x + (i % 2 ? -30 : 30)} ${a.y + 70}, ${mx} ${b.y - 80}, ${b.x} ${b.y - 20}`;
   }
-  const knownSongs = $derived(new Set($progress.knownSongs));
+  const knownSongs = $derived($knownSongsStore);
   const mySongs = $derived($allSongs.filter((s) => knownSongs.has(s.id)));
 </script>
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Carnet de route</span>
-      <h1>Progrès</h1>
-    </div>
-    <p class="lede">Pas de points, pas de médailles. Juste les chansons que tu sais jouer, et la prochaine sur le chemin.</p>
+    <h1>Progrès</h1>
+    <p class="lede">À la fin d'une chanson, coche « Je sais la jouer » : la suivante s'ouvre sur le chemin.</p>
   </header>
 
   <div class="layout">
@@ -79,24 +76,24 @@
             {/each}
           </ol>
         {:else}
-          <p class="muted">Pas encore. La première arrive vite : <a href={href('/chanson/' + pathOrder[0].id)}>{pathOrder[0].title}</a>.</p>
+          <p class="muted">Pas encore. La première arrive vite : <a href={href('/chanson/' + $pathOrder[0].id)}>{$pathOrder[0].title}</a>.</p>
         {/if}
       </section>
       <section aria-labelledby="chords">
         <h2 id="chords">Accords que je connais</h2>
-        {#if $progress.knownChords.length}
-          <p class="mono chordlist">{$progress.knownChords.join('  ')}</p>
-          <p class="small muted">{$progress.knownChords.map(chordFrName).join(', ')}</p>
+        {#if $knownChords.size}
+          <p class="mono chordlist">{[...$knownChords].join('  ')}</p>
+          <p class="small muted">{[...$knownChords].map(chordFrName).join(', ')}</p>
         {:else}
           <p class="muted">Coche « Je le connais » dans le <a href={href('/accords')}>dictionnaire</a> ou avant une chanson.</p>
         {/if}
       </section>
       <section aria-labelledby="recs">
         <h2 id="recs">Records de changement</h2>
-        {#if Object.keys($progress.records).length}
+        {#if Object.keys($records).length}
           <table class="recs">
             <tbody>
-              {#each Object.entries($progress.records).sort((a, b) => b[1] - a[1]) as [pair, n]}
+              {#each Object.entries($records).sort((a, b) => b[1] - a[1]) as [pair, n]}
                 <tr><th scope="row" class="mono">{pair.replace('>', ' → ')}</th><td class="mono">{n} / min</td></tr>
               {/each}
             </tbody>

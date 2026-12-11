@@ -40,7 +40,7 @@
 {#if !hidden}
   <div class="install">
     {#if deferred}
-      <p class="small">Garde Koa sur ton écran d'accueil : il marche même sans réseau, au fond du jardin.</p>
+      <p class="small">Tu peux installer Koa sur ton écran d'accueil. Il fonctionne aussi sans réseau.</p>
       <div class="row">
         <button class="btn-quiet" onclick={install}>Installer Koa</button>
         <button class="link small" onclick={dismiss}>Non merci</button>

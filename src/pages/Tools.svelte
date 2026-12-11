@@ -6,32 +6,28 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Établi</span>
-      <h1>Outils</h1>
-    </div>
-    <p class="lede">Un ukulélé désaccordé rend tout le monde triste. Commence par là.</p>
+    <h1>Outils</h1>
   </header>
 
   <nav class="toc small" aria-label="Outils">
-    <a href="#accordeur"><span class="num">01</span> Accordeur</a>
-    <a href="#metronome"><span class="num">02</span> Métronome</a>
-    <a href="#manche"><span class="num">03</span> Manche</a>
+    <a href="#accordeur">Accordeur</a>
+    <a href="#metronome">Métronome</a>
+    <a href="#manche">Manche</a>
   </nav>
 
   <section id="accordeur" class="section" aria-labelledby="t-acc">
-    <div class="section-title"><span class="num">01</span><h2 id="t-acc">Accordeur</h2></div>
+    <div class="section-title"><h2 id="t-acc">Accordeur</h2></div>
     <Tuner />
   </section>
 
   <section id="metronome" class="section" aria-labelledby="t-met">
-    <div class="section-title"><span class="num">02</span><h2 id="t-met">Métronome</h2></div>
+    <div class="section-title"><h2 id="t-met">Métronome</h2></div>
     <MetronomeTool />
   </section>
 
   <section id="manche" class="section" aria-labelledby="t-man">
-    <div class="section-title"><span class="num">03</span><h2 id="t-man">Manche</h2></div>
-    <p class="muted intro">Douze cases, quatre cordes. Les noms apparaissent au survol ; en mode « trouve la note », à toi de jouer.</p>
+    <div class="section-title"><h2 id="t-man">Manche</h2></div>
+    <p class="muted intro">Touche une case pour entendre la note. En mode « Trouve la note », Koa te donne un nom de note et tu la cherches sur le manche.</p>
     <Fretboard />
   </section>
 </div>

@@ -1,16 +1,18 @@
 <script lang="ts">
   // Vue « main » : le manche vu de face, et une main dessinée au trait
   // dont chaque doigt va se poser sur sa case.
-  import { chordShape, chordFrName, STRINGS, FINGER_NAMES } from '../lib/theory';
+  import { chordShape, chordFrName, TUNINGS, FINGER_NAMES } from '../lib/theory';
   import { prefs } from '../lib/stores';
 
   let { name }: { name: string } = $props();
-  const s = $derived(chordShape(name));
+  const inst = $derived($prefs.instrument);
+  const strings = $derived(TUNINGS[inst]);
+  const s = $derived(chordShape(name, inst));
   const mirror = $derived($prefs.lefty);
   const W = 340;
   const nutX = 52;
   const fw = 56;
-  const sy = [42, 64, 86, 108];
+  const sy = $derived(strings.length === 6 ? [38, 54, 70, 86, 102, 118].map((y) => y - 2) : [42, 64, 86, 108]);
   const X = (x: number) => (mirror ? W - x : x);
   const base = $derived(s?.baseFret ?? 1);
   const fx = (f: number) => nutX + (f - base + 0.72) * fw;
@@ -54,7 +56,7 @@
     {/each}
     {#each sy as y, i}
       <line x1={X(22)} x2={X(W - 22)} y1={y} y2={y} class="str" />
-      <text x={X(10)} y={y + 4} class="lbl" text-anchor="middle">{STRINGS[i].name}</text>
+      <text x={X(10)} y={y + 4} class="lbl" text-anchor="middle">{strings[i].name}</text>
     {/each}
     <!-- pouce, derrière le manche -->
     <path d="M{X(118)} 30 C {X(114)} 12, {X(150)} 6, {X(168)} 16" class="thumb" />
@@ -69,9 +71,9 @@
       <path {d} class="finger-in" />
       {#if f.used}
         {#if f.barreTo !== undefined}
-          <rect x={X(f.x) - 9} y={f.barreTo - 9} width="18" height={f.y - f.barreTo + 18} rx="9" class="tip f{f.n}" />
+          <rect x={X(f.x) - 8} y={f.barreTo - 8} width="16" height={f.y - f.barreTo + 16} rx="8" class="tip f{f.n}" />
         {:else}
-          <circle cx={X(f.x)} cy={f.y} r="9.5" class="tip f{f.n}" />
+          <circle cx={X(f.x)} cy={f.y} r={strings.length === 6 ? 7.5 : 9.5} class="tip f{f.n}" />
         {/if}
         <text x={X(f.x)} y={f.y + 4} class="num">{f.n}</text>
       {/if}

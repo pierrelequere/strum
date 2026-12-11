@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { theme, chooseTheme, prefs, progress, type ThemeName } from '../lib/stores';
+  import { theme, chooseTheme, prefs, progress, setInstrument, type ThemeName } from '../lib/stores';
   import { wipeAll } from '../lib/db';
   import ChordDiagram from '../components/ChordDiagram.svelte';
 
@@ -42,15 +42,21 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Réglages</span>
-      <h1>À ta main</h1>
-    </div>
-    <p class="lede">Tout reste sur cet appareil. Pas de compte, pas de serveur, pas de pub.</p>
+    <h1>Réglages</h1>
+    <p class="lede">Tout est enregistré sur cet appareil. Il n'y a pas de compte.</p>
   </header>
 
+  <section class="section" aria-labelledby="t-inst">
+    <div class="section-title"><h2 id="t-inst">Instrument</h2></div>
+    <div class="row" role="radiogroup" aria-labelledby="t-inst">
+      <label class="check"><input type="radio" name="inst" checked={$prefs.instrument === 'ukulele'} onchange={() => setInstrument('ukulele')} /> Ukulélé (G C E A)</label>
+      <label class="check"><input type="radio" name="inst" checked={$prefs.instrument === 'guitar'} onchange={() => setInstrument('guitar')} /> Guitare (E A D G B E)</label>
+    </div>
+    <p class="small muted">Les accords, les chansons, l'accordeur et ta progression suivent l'instrument choisi. Chaque instrument garde sa propre progression.</p>
+  </section>
+
   <section class="section" aria-labelledby="t-theme">
-    <div class="section-title"><span class="num">01</span><h2 id="t-theme">Thème</h2></div>
+    <div class="section-title"><h2 id="t-theme">Thème</h2></div>
     <div class="themes" role="radiogroup" aria-labelledby="t-theme">
       {#each THEMES as t}
         <label class="theme" class:on={$theme === t.id}>
@@ -68,16 +74,18 @@
   </section>
 
   <section class="section" aria-labelledby="t-play">
-    <div class="section-title"><span class="num">02</span><h2 id="t-play">Jeu</h2></div>
+    <div class="section-title"><h2 id="t-play">Jeu</h2></div>
     <div class="opts">
       <div class="opt">
         <label class="check"><input type="checkbox" checked={$prefs.lefty} onchange={(e) => prefs.update((p) => ({ ...p, lefty: e.currentTarget.checked }))} /> Gaucher</label>
-        <p class="small muted">Les diagrammes, la vue main et le manche passent en miroir.</p>
+        <p class="small muted">Les diagrammes, la vue main et le manche sont inversés gauche-droite.</p>
       </div>
+      {#if $prefs.instrument === 'ukulele'}
       <div class="opt">
         <label class="check"><input type="checkbox" checked={$prefs.lowG} onchange={(e) => prefs.update((p) => ({ ...p, lowG: e.currentTarget.checked }))} /> Sol grave (low G)</label>
         <p class="small muted">Si ta corde de Sol sonne une octave plus bas. Change le son des accords et l'accordeur.</p>
       </div>
+      {/if}
       <div class="opt">
         <label class="check"><input type="checkbox" checked={$prefs.countIn} onchange={(e) => prefs.update((p) => ({ ...p, countIn: e.currentTarget.checked }))} /> Décompte d'une mesure avant de jouer</label>
       </div>
@@ -99,7 +107,7 @@
   </section>
 
   <section class="section" aria-labelledby="t-data">
-    <div class="section-title"><span class="num">03</span><h2 id="t-data">Tes données</h2></div>
+    <div class="section-title"><h2 id="t-data">Tes données</h2></div>
     <div class="row">
       <button class="btn-quiet" onclick={exportData}>Exporter ma progression</button>
       <label class="btn-quiet file">Restaurer une sauvegarde<input type="file" accept="application/json,.json" onchange={importData} /></label>

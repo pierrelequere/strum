@@ -1,11 +1,13 @@
 // État partagé : réglages, progression, chansons. Sauvegardé dans IndexedDB.
 import { writable, derived, get, type Writable } from 'svelte/store';
 import { kvGet, kvSet, songsAll, songPut, songDelete, type StoredSong } from './db';
-import { parseChordPro, type Song } from './chordpro';
+import { parseChordPro, easiestTranspose, type Song } from './chordpro';
+import type { Instrument } from './theory';
 
 export type ThemeName = 'carnet' | 'nuit' | 'plage';
 
 export interface Prefs {
+  instrument: Instrument;
   lefty: boolean;
   lowG: boolean;
   tempoPct: number; // tempo par défaut du lecteur (40 à 100)
@@ -13,12 +15,16 @@ export interface Prefs {
   countIn: boolean;
   handView: boolean;
 }
-const DEFAULT_PREFS: Prefs = { lefty: false, lowG: false, tempoPct: 70, metronomeInPlayer: true, countIn: true, handView: false };
+const DEFAULT_PREFS: Prefs = { instrument: 'ukulele', lefty: false, lowG: false, tempoPct: 70, metronomeInPlayer: true, countIn: true, handView: false };
 
+/**
+ * Progression. Les entrées guitare sont préfixées « g: » ; celles du ukulélé ne le sont pas
+ * (les sauvegardes faites avant l'arrivée de la guitare restent valables).
+ */
 export interface Progress {
   knownChords: string[];
-  knownSongs: string[]; // chansons que je sais jouer
-  records: Record<string, number>; // changement éclair : "C>Am" -> meilleur score
+  knownSongs: string[];
+  records: Record<string, number>;
   quizBest: number;
   findNoteBest: number;
 }
@@ -39,8 +45,28 @@ function persisted<T extends object>(key: string, initial: T): Writable<T> & { r
 
 export const prefs = persisted<Prefs>('prefs', DEFAULT_PREFS);
 export const progress = persisted<Progress>('progress', DEFAULT_PROGRESS);
+export const instrument = derived(prefs, (p) => p.instrument);
+export function setInstrument(i: Instrument): void {
+  prefs.update((p) => ({ ...p, instrument: i }));
+}
 
-// ── Thème : localStorage, comme demandé, pour l'appliquer avant le premier affichage ──
+const key = (inst: Instrument, id: string) => (inst === 'guitar' ? 'g:' + id : id);
+const strip = (inst: Instrument, list: string[]) =>
+  inst === 'guitar' ? list.filter((x) => x.startsWith('g:')).map((x) => x.slice(2)) : list.filter((x) => !x.startsWith('g:'));
+
+/** Accords et chansons connus pour l'instrument choisi. */
+export const knownChords = derived([progress, instrument], ([p, i]) => new Set(strip(i, p.knownChords)));
+export const knownSongs = derived([progress, instrument], ([p, i]) => new Set(strip(i, p.knownSongs)));
+export const records = derived([progress, instrument], ([p, i]) => {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p.records)) {
+    if (i === 'guitar' && k.startsWith('g:')) out[k.slice(2)] = v;
+    if (i === 'ukulele' && !k.startsWith('g:')) out[k] = v;
+  }
+  return out;
+});
+
+// ── Thème : localStorage, pour l'appliquer avant le premier affichage ──
 function initialTheme(): ThemeName {
   try {
     const saved = localStorage.getItem('koa-theme') as ThemeName | null;
@@ -65,20 +91,28 @@ export function chooseTheme(t: ThemeName): void {
   }
 }
 
-// ── Chansons : celles du livre + celles importées ──
+// ── Chansons : celles du livre + celles importées. Difficulté calculée pour chaque instrument. ──
 const builtInSources = import.meta.glob('../songs/*.cho', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-export const builtInSongs: Song[] = Object.keys(builtInSources)
-  .sort()
-  .map((k) => parseChordPro(builtInSources[k], true));
+const sources = Object.keys(builtInSources).sort().map((k) => builtInSources[k]);
+const BUILT_IN: Record<Instrument, Song[]> = {
+  ukulele: sources.map((s) => parseChordPro(s, true, 0, 'ukulele')),
+  // À la guitare, les chansons du livre démarrent dans la tonalité la plus simple (souvent sans barré).
+  guitar: sources.map((s) => {
+    const first = parseChordPro(s, true, 0, 'guitar');
+    const easy = easiestTranspose(first).semis;
+    return easy ? parseChordPro(s, true, easy, 'guitar') : first;
+  })
+};
 
-export const userSongs = writable<Song[]>([]);
-export const songsReady = songsAll().then((list) => {
-  userSongs.set(list.sort((a, b) => a.added - b.added).map((s) => ({ ...parseChordPro(s.source, false), id: s.id })));
-});
-export const allSongs = derived(userSongs, (u) => [...builtInSongs, ...u]);
+const storedSongs = writable<StoredSong[]>([]);
+export const songsReady = songsAll().then((list) => storedSongs.set(list.sort((a, b) => a.added - b.added)));
+export const allSongs = derived([storedSongs, instrument], ([stored, i]) => [
+  ...BUILT_IN[i],
+  ...stored.map((s) => ({ ...parseChordPro(s.source, false, 0, i), id: s.id }))
+]);
 
 export async function importSong(source: string): Promise<Song> {
-  const song = parseChordPro(source, false);
+  const song = parseChordPro(source, false, 0, get(instrument));
   if (!song.events.length) throw new Error('Aucun accord trouvé. Les accords s’écrivent entre crochets : [C]Au clair…');
   const taken = new Set(get(allSongs).map((s) => s.id));
   let id = 'perso-' + song.id;
@@ -86,52 +120,49 @@ export async function importSong(source: string): Promise<Song> {
   while (taken.has(id)) id = `perso-${song.id}-${n++}`;
   const stored: StoredSong = { id, source, added: Date.now() };
   await songPut(stored);
-  const withId = { ...song, id };
-  userSongs.update((l) => [...l, withId]);
-  return withId;
+  storedSongs.update((l) => [...l, stored]);
+  return { ...song, id };
 }
 export async function removeSong(id: string): Promise<void> {
   await songDelete(id);
-  userSongs.update((l) => l.filter((s) => s.id !== id));
+  storedSongs.update((l) => l.filter((s) => s.id !== id));
 }
 
+function toggleIn(list: string[], item: string, on?: boolean): string[] {
+  const set = new Set(list);
+  const want = on ?? !set.has(item);
+  if (want) set.add(item);
+  else set.delete(item);
+  return [...set];
+}
 export function toggleKnownChord(name: string, on?: boolean): void {
-  progress.update((p) => {
-    const set = new Set(p.knownChords);
-    const want = on ?? !set.has(name);
-    if (want) set.add(name);
-    else set.delete(name);
-    return { ...p, knownChords: [...set] };
-  });
+  const i = get(instrument);
+  progress.update((p) => ({ ...p, knownChords: toggleIn(p.knownChords, key(i, name), on) }));
 }
 export function toggleKnownSong(id: string, on?: boolean): void {
-  progress.update((p) => {
-    const set = new Set(p.knownSongs);
-    const want = on ?? !set.has(id);
-    if (want) set.add(id);
-    else set.delete(id);
-    return { ...p, knownSongs: [...set] };
-  });
+  const i = get(instrument);
+  progress.update((p) => ({ ...p, knownSongs: toggleIn(p.knownSongs, key(i, id), on) }));
 }
 export function saveRecord(pair: string, value: number): boolean {
+  const k = key(get(instrument), pair);
   let better = false;
   progress.update((p) => {
-    if ((p.records[pair] ?? 0) < value) {
+    if ((p.records[k] ?? 0) < value) {
       better = true;
-      return { ...p, records: { ...p.records, [pair]: value } };
+      return { ...p, records: { ...p.records, [k]: value } };
     }
     return p;
   });
   return better;
 }
 
-/** Ordre du chemin : les chansons du livre, de la plus facile à la plus dure. */
-export const pathOrder: Song[] = [...builtInSongs].sort((a, b) => a.level.score - b.level.score);
-export const unlocked = derived(progress, (p) => {
+/** Chemin de progression : les chansons du livre, de la plus facile à la plus dure, pour l'instrument choisi. */
+export const pathOrder = derived(instrument, (i) => [...BUILT_IN[i]].sort((a, b) => a.level.score - b.level.score));
+export const unlocked = derived([pathOrder, knownSongs], ([order, known]) => {
   const open = new Set<string>();
-  for (const s of pathOrder) {
+  for (const s of order) {
     open.add(s.id);
-    if (!p.knownSongs.includes(s.id)) break;
+    if (!known.has(s.id)) break;
   }
   return open;
 });

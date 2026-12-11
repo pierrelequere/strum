@@ -1,6 +1,6 @@
 <script lang="ts">
   import { route, href } from '../lib/router';
-  import { allSongs, songsReady, progress, toggleKnownChord, prefs } from '../lib/stores';
+  import { allSongs, songsReady, knownChords, toggleKnownChord, prefs } from '../lib/stores';
   import { chordFrName, chordShape, FINGER_NAMES } from '../lib/theory';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import SongPlayer from '../components/SongPlayer.svelte';
@@ -12,16 +12,16 @@
   const song = $derived($allSongs.find((s) => s.id === $route.params.id));
   let stage = $state<'prep' | 'play'>('prep');
 
-  const knownSet = $derived(new Set($progress.knownChords));
+  const knownSet = $derived($knownChords);
   const missing = $derived(song ? song.chords.filter((c) => !knownSet.has(c)) : []);
 
   function tipFor(name: string): string {
-    const s = chordShape(name);
+    const s = chordShape(name, $prefs.instrument);
     if (!s) return '';
     const used = s.fingers.filter(Boolean);
     if (s.barre) return `Un barré avec l'${FINGER_NAMES[s.barre.finger]}. Appuie près de la frette, pas dessus.`;
-    if (used.length === 1) return `Un seul doigt : l'${FINGER_NAMES[used[0]]}. Facile, profites-en.`;
-    if (used.length === 0) return 'Rien à appuyer. Gratte, c’est tout.';
+    if (used.length === 1) return `Un seul doigt : l'${FINGER_NAMES[used[0]]}.`;
+    if (used.length === 0) return 'Aucun doigt : toutes les cordes à vide.';
     return `${used.length} doigts. Pose d'abord le plus éloigné du sillet.`;
   }
 </script>
@@ -48,7 +48,6 @@
     {#if stage === 'prep'}
       <section class="prep" aria-labelledby="need">
         <div class="prep-head">
-          <span class="num">01</span>
           <h2 id="need">Ce qu'il te faut</h2>
         </div>
         {#if song.note}
@@ -74,11 +73,11 @@
           {#if missing.length === 0}
             <div class="ready-note">
               <Scribble kind="arrow" width={70} height={36} />
-              <p class="hand">Tu as tout ce qu'il faut.</p>
+              <p class="hand">tu connais tous les accords</p>
             </div>
           {:else}
             <p class="small muted">
-              Encore {missing.length === 1 ? 'un accord' : `${missing.length} accords`} à apprivoiser :
+              {missing.length === 1 ? 'Un accord' : `${missing.length} accords`} à apprendre :
               {missing.map(chordFrName).join(', ')}. Touche les diagrammes pour les entendre.
             </p>
           {/if}
@@ -93,7 +92,9 @@
       <div class="play-head">
         <button class="linkish small" onclick={() => { stage = 'prep'; window.scrollTo({ top: 0 }); }}>← Revoir les accords</button>
       </div>
-      <SongPlayer {song} />
+      {#key song.instrument}
+        <SongPlayer {song} />
+      {/key}
     {/if}
   </div>
 {/if}

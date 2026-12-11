@@ -1,4 +1,6 @@
-// Théorie musicale pour le ukulélé : notes, accords, doigtés, transposition.
+// Théorie musicale pour le ukulélé et la guitare : notes, accords, doigtés, transposition.
+
+export type Instrument = 'ukulele' | 'guitar';
 
 export const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
 const FR_NOTE: Record<string, string> = {
@@ -10,18 +12,44 @@ const PC: Record<string, number> = {
   G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11
 };
 
-/** Cordes du ukulélé, de la plus proche du menton (G) à la plus aiguë (A). */
-export const STRINGS = [
-  { name: 'G', fr: 'Sol', midi: 67, lowMidi: 55 },
-  { name: 'C', fr: 'Do', midi: 60, lowMidi: 60 },
-  { name: 'E', fr: 'Mi', midi: 64, lowMidi: 64 },
-  { name: 'A', fr: 'La', midi: 69, lowMidi: 69 }
-] as const;
+export interface StringDef {
+  name: string; // nom court affiché sous le diagramme
+  fr: string; // nom lu par les lecteurs d'écran
+  midi: number;
+  lowMidi?: number; // ukulélé : Sol grave
+}
+
+/** Cordes de la plus grave en position (côté menton) à la plus aiguë. */
+export const TUNINGS: Record<Instrument, StringDef[]> = {
+  ukulele: [
+    { name: 'G', fr: 'Sol', midi: 67, lowMidi: 55 },
+    { name: 'C', fr: 'Do', midi: 60 },
+    { name: 'E', fr: 'Mi', midi: 64 },
+    { name: 'A', fr: 'La', midi: 69 }
+  ],
+  guitar: [
+    { name: 'E', fr: 'Mi grave', midi: 40 },
+    { name: 'A', fr: 'La', midi: 45 },
+    { name: 'D', fr: 'Ré', midi: 50 },
+    { name: 'G', fr: 'Sol', midi: 55 },
+    { name: 'B', fr: 'Si', midi: 59 },
+    { name: 'e', fr: 'Mi aigu', midi: 64 }
+  ]
+};
+export const INSTRUMENT_FR: Record<Instrument, string> = { ukulele: 'Ukulélé', guitar: 'Guitare' };
+/** « au ukulélé » / « à la guitare » */
+export const INSTRUMENT_AU: Record<Instrument, string> = { ukulele: 'au ukulélé', guitar: 'à la guitare' };
+/** « le ukulélé » / « la guitare » */
+export const INSTRUMENT_LE: Record<Instrument, string> = { ukulele: 'le ukulélé', guitar: 'la guitare' };
+
+/** Compatibilité : les cordes du ukulélé. */
+export const STRINGS = TUNINGS.ukulele;
 
 export const FINGER_NAMES = ['', 'index', 'majeur', 'annulaire', 'auriculaire'] as const;
 
-export function stringMidi(i: number, lowG = false): number {
-  return lowG ? STRINGS[i].lowMidi : STRINGS[i].midi;
+export function stringMidi(i: number, lowG = false, inst: Instrument = 'ukulele'): number {
+  const s = TUNINGS[inst][i];
+  return lowG && s.lowMidi ? s.lowMidi : s.midi;
 }
 export function midiToFreq(m: number): number {
   return 440 * Math.pow(2, (m - 69) / 12);
@@ -103,7 +131,6 @@ export function transposeNote(note: string, semis: number, preferFlat = false): 
   const sharp = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pc];
   const flat = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'][pc];
   if (sharp === flat) return sharp;
-  // Choix lisible pour le ukulélé : Bb, Eb, Ab, mais F# et C#.
   if (preferFlat) return flat;
   return pc === 6 || pc === 1 ? sharp : flat;
 }
@@ -125,8 +152,8 @@ export interface Shape {
   baseFret: number; // case affichée en haut du diagramme
 }
 
-/** Doigtés de référence, tels qu'on les enseigne (cordes G C E A). */
-const BOOK: Record<string, [string, string]> = {
+/** Ukulélé (G C E A) : doigtés de référence, tels qu'on les enseigne. */
+const UKE_BOOK: Record<string, [string, string]> = {
   C: ['0003', '0003'], Cm: ['0333', '0111'], C7: ['0001', '0001'], Cmaj7: ['0002', '0002'], Cm7: ['3333', '1111'],
   C6: ['0000', '0000'], Csus2: ['0233', '0134'], Csus4: ['0013', '0013'], Cadd9: ['0203', '0103'], Caug: ['1003', '1004'],
   'C#': ['1114', '1114'], 'C#m': ['1104', '1204'], 'C#7': ['1112', '1112'],
@@ -145,6 +172,30 @@ const BOOK: Record<string, [string, string]> = {
   Bb: ['3211', '3211'], Bbm: ['3111', '3111'], Bb7: ['1211', '1211'], Bbmaj7: ['3210', '3210'],
   B: ['4322', '3211'], Bm: ['4222', '3111'], B7: ['2322', '1211'], Bm7: ['2222', '1111']
 };
+
+/** Guitare (E A D G B E) : x = corde étouffée. Barrés comptés avec l'index. */
+const GUITAR_BOOK: Record<string, [string, string]> = {
+  C: ['x32010', '032010'], C7: ['x32310', '032410'], Cmaj7: ['x32000', '032000'], Cadd9: ['x32033', '021034'],
+  Csus4: ['x33011', '034011'], Cm: ['x35543', '013421'], 'C#m': ['x46654', '013421'],
+  D: ['xx0232', '000132'], Dm: ['xx0231', '000231'], D7: ['xx0212', '000213'], Dmaj7: ['xx0222', '000111'],
+  Dsus2: ['xx0230', '000130'], Dsus4: ['xx0233', '000134'], Dm7: ['xx0211', '000211'],
+  E: ['022100', '023100'], Em: ['022000', '023000'], E7: ['020100', '020100'], Em7: ['020000', '020000'],
+  Esus4: ['022200', '023400'], Eb: ['x68886', '013331'],
+  F: ['133211', '134211'], Fm: ['133111', '134111'], F7: ['131211', '131211'], Fmaj7: ['xx3210', '003210'],
+  'F#m': ['244222', '134111'], 'F#': ['244322', '134211'], 'F#7': ['242322', '131211'],
+  G: ['320003', '210003'], G7: ['320001', '320001'], Gm: ['355333', '134111'], Gsus4: ['330013', '230014'],
+  Ab: ['466544', '134211'], Abm: ['466444', '134111'],
+  A: ['x02220', '001230'], Am: ['x02210', '002310'], A7: ['x02020', '002030'], Am7: ['x02010', '002010'],
+  Amaj7: ['x02120', '002130'], Asus2: ['x02200', '001200'], Asus4: ['x02230', '001230'],
+  Bb: ['x13331', '013331'], Bbm: ['x13321', '013421'], Bb7: ['x13131', '013141'],
+  B: ['x24442', '013331'], Bm: ['x24432', '013421'], B7: ['x21202', '021304'], Bm7: ['x24232', '013141']
+};
+
+const BOOKS: Record<Instrument, Record<string, [string, string]>> = { ukulele: UKE_BOOK, guitar: GUITAR_BOOK };
+
+function decode(s: string): number[] {
+  return s.split('').map((c) => (c === 'x' ? -1 : Number(c)));
+}
 
 function finishShape(frets: number[], fingers: number[]): Shape {
   const fretted = frets.filter((f) => f > 0);
@@ -166,14 +217,15 @@ function finishShape(frets: number[], fingers: number[]): Shape {
 }
 
 function assignFingers(frets: number[]): number[] | null {
-  const fingers = [0, 0, 0, 0];
+  const fingers = frets.map(() => 0);
   const pressed = frets.map((f, i) => ({ f, i })).filter((x) => x.f > 0);
   if (!pressed.length) return fingers;
   const minF = Math.min(...pressed.map((x) => x.f));
   const atMin = pressed.filter((x) => x.f === minF);
   let next = 1;
   let rest = pressed;
-  if (atMin.length >= 2 && pressed.length > 3) {
+  const needBarre = pressed.length > 4 || (atMin.length >= 2 && pressed.length >= 4 && pressed.length === frets.filter((f) => f >= 0).length);
+  if (atMin.length >= 2 && needBarre) {
     const lo = Math.min(...atMin.map((x) => x.i));
     const hi = Math.max(...atMin.map((x) => x.i));
     const ok = frets.slice(lo, hi + 1).every((f) => f >= minF);
@@ -196,28 +248,28 @@ function assignFingers(frets: number[]): number[] | null {
 const shapeCache = new Map<string, Shape | null>();
 
 /** Trouve un doigté jouable : celui du livre s'il existe, sinon une recherche sur le manche. */
-export function chordShape(name: string): Shape | null {
+export function chordShape(name: string, inst: Instrument = 'ukulele'): Shape | null {
   const p = parseChord(name);
   if (!p) return null;
   const key = p.root + p.quality.suffix;
-  if (shapeCache.has(key)) return shapeCache.get(key)!;
+  const cacheKey = inst + ':' + key;
+  if (shapeCache.has(cacheKey)) return shapeCache.get(cacheKey)!;
+  const book = BOOKS[inst];
   const enh = transposeNote(p.root, 0, true) + p.quality.suffix;
   const enh2 = transposeNote(p.root, 0, false) + p.quality.suffix;
-  const book = BOOK[key] ?? BOOK[enh] ?? BOOK[enh2];
-  let shape: Shape | null = null;
-  if (book) {
-    shape = finishShape(book[0].split('').map(Number), book[1].split('').map(Number));
-  } else {
-    shape = searchShape(PC[p.root], p.quality);
-  }
-  shapeCache.set(key, shape);
+  const entry = book[key] ?? book[enh] ?? book[enh2];
+  let shape: Shape | null;
+  if (entry) shape = finishShape(decode(entry[0]), decode(entry[1]));
+  else shape = inst === 'guitar' ? searchGuitar(PC[p.root], p.quality) : searchUke(PC[p.root], p.quality);
+  shapeCache.set(cacheKey, shape);
   return shape;
 }
 
-function searchShape(rootPc: number, q: Quality): Shape | null {
+function searchUke(rootPc: number, q: Quality): Shape | null {
+  const strings = TUNINGS.ukulele;
   const pcs = q.intervals.map((i) => (rootPc + i) % 12);
   const required = q.intervals.filter((i) => !(q.optional ?? []).includes(i)).map((i) => (rootPc + i) % 12);
-  const options = STRINGS.map((s) => {
+  const options = strings.map((s) => {
     const list: number[] = [];
     for (let f = 0; f <= 10; f++) if (pcs.includes((s.midi + f) % 12)) list.push(f);
     return list;
@@ -225,7 +277,7 @@ function searchShape(rootPc: number, q: Quality): Shape | null {
   let best: { score: number; frets: number[]; fingers: number[] } | null = null;
   for (const a of options[0]) for (const b of options[1]) for (const c of options[2]) for (const d of options[3]) {
     const frets = [a, b, c, d];
-    const sounding = new Set(frets.map((f, i) => (STRINGS[i].midi + f) % 12));
+    const sounding = new Set(frets.map((f, i) => (strings[i].midi + f) % 12));
     if (!required.every((r) => sounding.has(r))) continue;
     const pressed = frets.filter((f) => f > 0);
     const span = pressed.length ? Math.max(...pressed) - Math.min(...pressed) : 0;
@@ -239,6 +291,51 @@ function searchShape(rootPc: number, q: Quality): Shape | null {
   return best ? finishShape(best.frets, best.fingers) : null;
 }
 
+/**
+ * Guitare : on cherche position par position (fenêtre de 4 cases), la basse doit être la fondamentale,
+ * les cordes étouffées seulement du côté grave, au moins 4 cordes jouées.
+ */
+function searchGuitar(rootPc: number, q: Quality): Shape | null {
+  const strings = TUNINGS.guitar;
+  const pcs = q.intervals.map((i) => (rootPc + i) % 12);
+  const required = q.intervals.filter((i) => !(q.optional ?? []).includes(i)).map((i) => (rootPc + i) % 12);
+  let best: { score: number; frets: number[]; fingers: number[] } | null = null;
+  for (let pos = 1; pos <= 9; pos++) {
+    const options = strings.map((s) => {
+      const list: number[] = [-1];
+      if (pcs.includes(s.midi % 12)) list.push(0);
+      for (let f = pos; f <= pos + 3; f++) if (pcs.includes((s.midi + f) % 12)) list.push(f);
+      return list;
+    });
+    const frets = [0, 0, 0, 0, 0, 0];
+    const walk = (i: number) => {
+      if (i === 6) {
+        const firstPlayed = frets.findIndex((f) => f >= 0);
+        if (firstPlayed < 0 || firstPlayed > 2) return;
+        if (frets.slice(firstPlayed).some((f) => f < 0)) return; // pas d'étouffée au milieu
+        if ((strings[firstPlayed].midi + frets[firstPlayed]) % 12 !== rootPc) return; // basse = fondamentale
+        const sounding = new Set(frets.map((f, k) => (f < 0 ? -1 : (strings[k].midi + f) % 12)));
+        if (!required.every((r) => sounding.has(r))) return;
+        const fingers = assignFingers(frets);
+        if (!fingers) return;
+        const pressed = frets.filter((f) => f > 0);
+        const top = pressed.length ? Math.max(...pressed) : 0;
+        const used = new Set(fingers.filter(Boolean)).size;
+        const isBarre = fingers.filter((f) => f === 1).length > 1;
+        const score = pos * 1.2 + top * 0.4 + used + (isBarre ? 2 : 0) + firstPlayed * 0.8 - frets.filter((f) => f === 0).length * 0.3;
+        if (!best || score < best.score) best = { score, frets: [...frets], fingers };
+        return;
+      }
+      for (const f of options[i]) {
+        frets[i] = f;
+        walk(i + 1);
+      }
+    };
+    walk(0);
+  }
+  return best ? finishShape((best as { frets: number[] }).frets, (best as { fingers: number[] }).fingers) : null;
+}
+
 /** Difficulté d'un doigté, de 1 (un doigt) à ~10 (barré haut sur le manche). */
 export function shapeDifficulty(s: Shape | null): number {
   if (!s) return 12;
@@ -246,37 +343,39 @@ export function shapeDifficulty(s: Shape | null): number {
   const pressed = s.frets.filter((f) => f > 0);
   const top = pressed.length ? Math.max(...pressed) : 0;
   const span = pressed.length ? Math.max(...pressed) - Math.min(...pressed) : 0;
-  return used + (s.barre ? 2.5 : 0) + (top > 4 ? 2 : top > 3 ? 1 : 0) + span * 0.5 + (s.fingers.includes(4) ? 1 : 0);
+  const bigBarre = s.barre && s.barre.to - s.barre.from >= 4;
+  return used + (s.barre ? (bigBarre ? 4 : 2.5) : 0) + (top > 4 ? 2 : top > 3 ? 1 : 0) + span * 0.5 + (s.fingers.includes(4) ? 1 : 0);
 }
-export function chordDifficulty(name: string): number {
-  return shapeDifficulty(chordShape(name));
+export function chordDifficulty(name: string, inst: Instrument = 'ukulele'): number {
+  return shapeDifficulty(chordShape(name, inst));
 }
 
 /** Description accessible : « Do majeur : annulaire case 3 corde La ». */
-export function shapeLabel(name: string, s: Shape | null, lefty = false): string {
+export function shapeLabel(name: string, s: Shape | null, lefty = false, inst: Instrument = 'ukulele'): string {
+  const strings = TUNINGS[inst];
   const fr = chordFrName(name);
   if (!s) return `${fr} : doigté introuvable`;
   const parts: string[] = [];
   if (s.barre) {
-    parts.push(`barré ${FINGER_NAMES[s.barre.finger]} case ${s.barre.fret} des cordes ${STRINGS[s.barre.from].fr} à ${STRINGS[s.barre.to].fr}`);
+    parts.push(`barré ${FINGER_NAMES[s.barre.finger]} case ${s.barre.fret} des cordes ${strings[s.barre.from].fr} à ${strings[s.barre.to].fr}`);
   }
   s.frets.forEach((f, i) => {
     if (f > 0 && !(s.barre && s.fingers[i] === s.barre.finger && f === s.barre.fret)) {
-      parts.push(`${FINGER_NAMES[s.fingers[i]] || 'un doigt'} case ${f} corde ${STRINGS[i].fr}`);
+      parts.push(`${FINGER_NAMES[s.fingers[i]] || 'un doigt'} case ${f} corde ${strings[i].fr}`);
     }
   });
-  const open = s.frets.map((f, i) => (f === 0 ? STRINGS[i].fr : '')).filter(Boolean);
-  const muted = s.frets.map((f, i) => (f < 0 ? STRINGS[i].fr : '')).filter(Boolean);
+  const open = s.frets.map((f, i) => (f === 0 ? strings[i].fr : '')).filter(Boolean);
+  const muted = s.frets.map((f, i) => (f < 0 ? strings[i].fr : '')).filter(Boolean);
   let out = `${fr} : ${parts.length ? parts.join(', ') : 'toutes les cordes à vide'}`;
   if (parts.length && open.length) out += `. À vide : ${open.join(', ')}`;
-  if (muted.length) out += `. Étouffée : ${muted.join(', ')}`;
+  if (muted.length) out += `. Ne pas jouer : ${muted.join(', ')}`;
   if (lefty) out += '. Vue gaucher';
   return out + '.';
 }
 
 /** Hauteurs MIDI d'un accord joué avec ce doigté. */
-export function shapeMidis(s: Shape, lowG = false): number[] {
-  return s.frets.map((f, i) => (f < 0 ? -1 : stringMidi(i, lowG) + f)).filter((m) => m > 0);
+export function shapeMidis(s: Shape, lowG = false, inst: Instrument = 'ukulele'): number[] {
+  return s.frets.map((f, i) => (f < 0 ? -1 : stringMidi(i, lowG, inst) + f)).filter((m) => m > 0);
 }
 
 /** Toutes les fondamentales et qualités, pour le dictionnaire. */
@@ -287,10 +386,14 @@ export function allChords(): string[] {
   return out;
 }
 
-/** Accord du jour : stable pour une date donnée, pris dans les accords utiles. */
-const DAILY = ['C', 'Am', 'F', 'G', 'G7', 'C7', 'Dm', 'Em', 'A', 'A7', 'D', 'E7', 'Bb', 'Fmaj7', 'Cmaj7', 'Am7', 'D7', 'Gm', 'Em7', 'Csus4'];
-export function chordOfTheDay(d = new Date()): string {
+/** Accord du jour : stable pour une date donnée, pris dans les accords utiles à l'instrument. */
+const DAILY: Record<Instrument, string[]> = {
+  ukulele: ['C', 'Am', 'F', 'G', 'G7', 'C7', 'Dm', 'Em', 'A', 'A7', 'D', 'E7', 'Bb', 'Fmaj7', 'Cmaj7', 'Am7', 'D7', 'Gm', 'Em7', 'Csus4'],
+  guitar: ['E', 'Em', 'A', 'Am', 'D', 'Dm', 'G', 'C', 'E7', 'A7', 'D7', 'G7', 'Cmaj7', 'Fmaj7', 'Asus2', 'Dsus4', 'B7', 'Am7', 'F', 'Bm']
+};
+export function chordOfTheDay(inst: Instrument = 'ukulele', d = new Date()): string {
   const start = new Date(d.getFullYear(), 0, 0).getTime();
   const day = Math.floor((d.getTime() - start) / 86400000);
-  return DAILY[(day + d.getFullYear()) % DAILY.length];
+  const list = DAILY[inst];
+  return list[(day + d.getFullYear()) % list.length];
 }

@@ -2,15 +2,20 @@
   import { onDestroy, untrack } from 'svelte';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import { route } from '../lib/router';
-  import { progress, saveRecord, prefs } from '../lib/stores';
+  import { progress, records, saveRecord, prefs } from '../lib/stores';
   import { Metronome, playChord, strumAt } from '../lib/audio';
   import { chordFrName, chordShape, shapeMidis, parseChord } from '../lib/theory';
 
   // ── 01 Changement éclair ─────────────────────────────────────────
-  const PAIRS = ['C>Am', 'C>G7', 'G>C', 'F>G', 'Am>F', 'C>F', 'G7>C7', 'Am>Dm', 'F>C7', 'G>Em', 'D>A', 'Bb>F'];
+  const PAIRS_BY: Record<string, string[]> = {
+    ukulele: ['C>Am', 'C>G7', 'G>C', 'F>G', 'Am>F', 'C>F', 'G7>C7', 'Am>Dm', 'F>C7', 'G>Em', 'D>A', 'Bb>F'],
+    guitar: ['Em>G', 'G>C', 'C>D', 'D>A', 'A>E', 'Am>Dm', 'G>D', 'C>Am', 'E>Am', 'D>Em', 'A>D', 'C>F']
+  };
+  const inst = $derived($prefs.instrument);
+  const PAIRS = $derived(PAIRS_BY[inst]);
   const fromQuery = $route.query.get('pair');
   const validQuery = fromQuery && fromQuery.split('>').length === 2 && fromQuery.split('>').every((c) => parseChord(c)) ? fromQuery : null;
-  let pair = $state(validQuery ?? 'C>Am');
+  let pair = $state(validQuery ?? ($prefs.instrument === 'guitar' ? 'Em>G' : 'C>Am'));
   const [a, b] = $derived(pair.split('>'));
   let phase = $state<'idle' | 'ready' | 'run' | 'done'>('idle');
   let left = $state(60);
@@ -18,7 +23,7 @@
   let ready = $state(3);
   let newRecord = $state(false);
   let timer = 0;
-  const record = $derived($progress.records[pair] ?? 0);
+  const record = $derived($records[pair] ?? 0);
   const pairs = $derived(validQuery && !PAIRS.includes(validQuery) ? [validQuery, ...PAIRS] : PAIRS);
 
   function startFlash() {
@@ -60,12 +65,12 @@
   // ── 02 Rythmiques ────────────────────────────────────────────────
   interface Pattern { name: string; beats: number; slots: string; tip: string }
   const PATTERNS: Pattern[] = [
-    { name: 'Le pouce', beats: 4, slots: 'D-D-D-D-', tip: 'Quatre coups vers le bas, réguliers. Le point de départ de tout.' },
-    { name: 'Balancier', beats: 4, slots: 'D-DUD-DU', tip: 'Le poignet ne s’arrête jamais : il monte même quand il ne touche pas.' },
-    { name: 'Île', beats: 4, slots: 'D-DU-UDU', tip: 'Le grand classique du ukulélé. Le trou au 3e temps fait tout le charme.' },
+    { name: 'Quatre temps', beats: 4, slots: 'D-D-D-D-', tip: 'Quatre coups vers le bas, réguliers. C’est par là qu’on commence.' },
+    { name: 'Balancier', beats: 4, slots: 'D-DUD-DU', tip: 'Le poignet ne s’arrête pas : il remonte même quand il ne touche pas.' },
+    { name: 'Bas, bas-haut, haut-bas-haut', beats: 4, slots: 'D-DU-UDU', tip: 'Le rythme le plus courant, au ukulélé comme à la guitare. Au 3e temps, la main passe sans toucher.' },
     { name: 'Valse', beats: 3, slots: 'D-DUDU', tip: 'À trois temps, pour Amazing Grace et Clementine.' },
-    { name: 'Contretemps', beats: 4, slots: '-U-U-U-U', tip: 'Seulement les « et ». Étouffe la main droite sur les temps.' },
-    { name: 'Galop', beats: 4, slots: 'DUDUDUDU', tip: 'Huit coups par mesure. Garde le bras léger, ça vient du poignet.' }
+    { name: 'Contretemps', beats: 4, slots: '-U-U-U-U', tip: 'Seulement les « et ». Sur les temps, pose la paume sur les cordes pour les couper.' },
+    { name: 'Galop', beats: 4, slots: 'DUDUDUDU', tip: 'Huit coups par mesure. Le mouvement vient du poignet, pas du bras.' }
   ];
   let pIndex = $state(2);
   let rbpm = $state(72);
@@ -75,7 +80,6 @@
   const pat = $derived(PATTERNS[pIndex]);
   const rMetro = new Metronome();
   let raf = 0;
-  const C_MIDIS = shapeMidis(chordShape('C')!);
 
   function startRhythm() {
     rMetro.bpm = rbpm;
@@ -84,7 +88,7 @@
     rMetro.onTick = (t) => {
       const slot = (t.beat * 2 + t.sub) % (pat.beats * 2);
       const c = pat.slots[slot];
-      if (rStrum && (c === 'D' || c === 'U')) strumAt(shapeMidis(chordShape('C')!, $prefs.lowG) ?? C_MIDIS, t.time, c === 'U', c === 'D' ? 0.42 : 0.3);
+      if (rStrum && (c === 'D' || c === 'U')) strumAt(shapeMidis(chordShape(inst === 'guitar' ? 'G' : 'C', inst)!, $prefs.lowG, inst), t.time, c === 'U', c === 'D' ? 0.42 : 0.3);
     };
     rMetro.start();
     rPlaying = true;
@@ -139,8 +143,8 @@
     if (qMode === 'oreille') listen();
   }
   function listen() {
-    const s = chordShape(qTarget);
-    if (s) playChord(shapeMidis(s, $prefs.lowG), 'strum');
+    const s = chordShape(qTarget, inst);
+    if (s) playChord(shapeMidis(s, $prefs.lowG, inst), 'strum');
   }
   function answer(c: string) {
     if (qAnswer) return;
@@ -174,28 +178,24 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Atelier</span>
-      <h1>Exercices</h1>
-    </div>
-    <p class="lede">Cinq minutes par jour valent mieux qu'une heure le dimanche. Choisis-en un, et c'est tout.</p>
+    <h1>Exercices</h1>
   </header>
 
   <nav class="toc small" aria-label="Exercices">
-    <a href="#eclair"><span class="num">01</span> Changement éclair</a>
-    <a href="#rythmes"><span class="num">02</span> Rythmiques</a>
-    <a href="#quiz"><span class="num">03</span> Quel est cet accord ?</a>
+    <a href="#eclair">Changement éclair</a>
+    <a href="#rythmes">Rythmiques</a>
+    <a href="#quiz">Quel est cet accord ?</a>
   </nav>
 
   <!-- 01 -->
   <section id="eclair" class="section" aria-labelledby="t-eclair">
-    <div class="section-title"><span class="num">01</span><h2 id="t-eclair">Changement éclair</h2></div>
-    <p class="muted intro">Alterne entre deux accords pendant une minute. Chaque fois que le nouvel accord sonne propre, touche le gros bouton (ou la barre d'espace). Sois honnête, personne ne regarde.</p>
+    <div class="section-title"><h2 id="t-eclair">Changement éclair</h2></div>
+    <p class="muted intro">Alterne entre deux accords pendant une minute. Chaque fois que le nouvel accord sonne propre, touche le bouton (ou la barre d'espace).</p>
 
     <div class="pairs" role="group" aria-label="Paire d'accords">
       {#each pairs as p}
         <button class="chip mono" aria-pressed={pair === p} disabled={phase === 'run' || phase === 'ready'} onclick={() => { pair = p; phase = 'idle'; }}>
-          {p.replace('>', ' → ')}{#if $progress.records[p]}<span class="rec">&nbsp;· {$progress.records[p]}</span>{/if}
+          {p.replace('>', ' → ')}{#if $records[p]}<span class="rec">&nbsp;· {$records[p]}</span>{/if}
         </button>
       {/each}
     </div>
@@ -219,7 +219,7 @@
           <p class="small muted">Prochain : <strong>{count % 2 === 0 ? b : a}</strong></p>
         {:else}
           <p class="big mono">{count}</p>
-          <p aria-live="polite">{newRecord ? 'Nouveau record. Note-le quelque part, tu l’as mérité.' : `changements propres. Ton record : ${record}.`}</p>
+          <p aria-live="polite">{newRecord ? 'changements propres. Nouveau record.' : `changements propres. Ton record : ${record}.`}</p>
           <button class="btn-quiet" onclick={startFlash}>Encore une minute</button>
         {/if}
       </div>
@@ -228,8 +228,8 @@
 
   <!-- 02 -->
   <section id="rythmes" class="section" aria-labelledby="t-ry">
-    <div class="section-title"><span class="num">02</span><h2 id="t-ry">Rythmiques</h2></div>
-    <p class="muted intro">La main droite fait la musique. ↓ vers le bas avec l'ongle de l'index, ↑ vers le haut avec la pulpe.</p>
+    <div class="section-title"><h2 id="t-ry">Rythmiques</h2></div>
+    <p class="muted intro">↓ vers le bas, ↑ vers le haut. Le bras bat la mesure en continu, même quand il ne touche pas les cordes.</p>
 
     <div class="pairs" role="group" aria-label="Motif">
       {#each PATTERNS as p, i}
@@ -253,13 +253,13 @@
         <span class="kicker">Tempo <span class="mono">{rbpm}</span></span>
         <input type="range" min="50" max="140" step="2" bind:value={rbpm} />
       </label>
-      <label class="check"><input type="checkbox" bind:checked={rStrum} /> Koa gratte le motif (en Do)</label>
+      <label class="check"><input type="checkbox" bind:checked={rStrum} /> Jouer le motif avec un accord ({inst === 'guitar' ? 'Sol' : 'Do'})</label>
     </div>
   </section>
 
   <!-- 03 -->
   <section id="quiz" class="section" aria-labelledby="t-quiz">
-    <div class="section-title"><span class="num">03</span><h2 id="t-quiz">Quel est cet accord ?</h2></div>
+    <div class="section-title"><h2 id="t-quiz">Quel est cet accord ?</h2></div>
     <div class="pairs" role="group" aria-label="Mode du quiz">
       <button class="chip" aria-pressed={qMode === 'diagramme'} onclick={() => { qMode = 'diagramme'; restartQuiz(); }}>Au diagramme</button>
       <button class="chip" aria-pressed={qMode === 'oreille'} onclick={() => { qMode = 'oreille'; restartQuiz(); }}>À l'oreille</button>
@@ -269,7 +269,7 @@
     {#if qOver}
       <div class="qend">
         <p class="big mono">{qScore}/{Q_TOTAL}</p>
-        <p>{qScore >= 9 ? 'Oreille et yeux de luthier.' : qScore >= 6 ? 'Solide. Encore un tour et ce sera 10.' : 'Ça viendra. Les accords se ressemblent beaucoup au début.'}</p>
+        <p>{qScore >= 9 ? 'Très bien.' : qScore >= 6 ? 'Bien. Refais un tour pour viser 10.' : 'Au début, beaucoup d’accords se ressemblent. Refais un tour.'}</p>
         <button class="btn" onclick={restartQuiz}>Recommencer</button>
       </div>
     {:else}

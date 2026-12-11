@@ -6,11 +6,13 @@
   import { parseChordPro, easiestTranspose, type Song, type Line } from '../lib/chordpro';
   import { Metronome, audio, strumAt } from '../lib/audio';
   import { chordShape, shapeMidis, chordFrName } from '../lib/theory';
-  import { prefs, progress, toggleKnownSong } from '../lib/stores';
+  import { prefs, knownSongs, toggleKnownSong } from '../lib/stores';
 
   let { song }: { song: Song } = $props();
 
-  let semis = $state(0);
+  // Le lecteur est recréé quand on change d'instrument : on lit ces valeurs une fois.
+  const inst = untrack(() => song.instrument);
+  let semis = $state(untrack(() => song.baseTranspose));
   let tempoPct = $state($prefs.tempoPct);
   let playing = $state(false);
   let pos = $state(-1); // position en temps dans la chanson (-1 = pas commencé)
@@ -23,14 +25,15 @@
   let finished = $state(false);
 
   const s = $derived.by(() => {
-    const t = parseChordPro(song.source, song.builtIn, semis);
+    const t = parseChordPro(song.source, song.builtIn, semis, inst);
     return { ...t, id: song.id };
   });
   const bpm = $derived(Math.round((s.tempo * tempoPct) / 100));
   const spb = $derived(60 / bpm);
-  const suggestion = $derived(easiestTranspose(song, semis));
+  const original = untrack(() => parseChordPro(song.source, song.builtIn, 0, inst));
+  const suggestion = $derived(easiestTranspose(original, semis));
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const known = $derived($progress.knownSongs.includes(song.id));
+  const known = $derived($knownSongs.has(song.id));
 
   // Lignes jouables (avec au moins un accord) et leurs bornes en temps.
   const lineSpans = $derived.by(() => {
@@ -100,8 +103,8 @@
       }
       if (accompany && b >= 0) {
         const ev = [...s.events].reverse().find((e) => e.start <= b + 1e-6);
-        const shape = ev ? chordShape(ev.chord) : null;
-        if (shape) strumAt(shapeMidis(shape, $prefs.lowG), t.time, false, Math.round(b) % s.beatsPerBar === 0 ? 0.5 : 0.32);
+        const shape = ev ? chordShape(ev.chord, inst) : null;
+        if (shape) strumAt(shapeMidis(shape, $prefs.lowG, inst), t.time, false, Math.round(b) % s.beatsPerBar === 0 ? 0.5 : 0.32);
       }
     };
     metro.start(0.1);
@@ -270,17 +273,17 @@
         <button class="chip" onclick={() => (semis = Math.min(6, semis + 1))} aria-label="Monter d'un demi-ton">+½</button>
         {#if suggestion.semis !== semis}
           <button class="chip easy" onclick={() => (semis = suggestion.semis)}>
-            Plus facile en {chordFrName(parseChordPro(song.source, true, suggestion.semis).key).replace(' majeur', '')}
+            Plus facile en {chordFrName(parseChordPro(song.source, true, suggestion.semis, inst).key).replace(' majeur', '')}
           </button>
         {:else if semis !== 0}
-          <button class="chip" onclick={() => (semis = 0)}>Tonalité d'origine</button>
+          <button class="chip" onclick={() => (semis = 0)}>Tonalité d'origine ({chordFrName(original.key).replace(' majeur', '')})</button>
         {/if}
       </div>
     </div>
 
     <div class="group opts">
       <label class="check"><input type="checkbox" bind:checked={clicks} /> Métronome</label>
-      <label class="check"><input type="checkbox" bind:checked={accompany} /> Koa gratte avec toi</label>
+      <label class="check"><input type="checkbox" bind:checked={accompany} /> Accompagnement</label>
     </div>
   </div>
 
@@ -393,7 +396,7 @@
 
   .stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-top: 1rem; }
   .now {
-    order: -1; position: sticky; top: 57px; z-index: 5;
+    order: -1; position: sticky; top: var(--header-h, 57px); z-index: 5;
     background: var(--paper); border-bottom: 1px solid var(--rule);
     padding: 0.5rem 0 0.75rem; display: grid; gap: 0.25rem;
   }
@@ -413,7 +416,7 @@
 
   @media (min-width: 900px) {
     .stage { grid-template-columns: minmax(0, 1fr) 300px; gap: 3rem; }
-    .now { order: 0; top: 80px; align-self: start; border: 0; border-left: 1px solid var(--rule); padding: 0 0 0 1.75rem; gap: 1rem; }
+    .now { order: 0; top: calc(var(--header-h, 57px) + 24px); align-self: start; border: 0; border-left: 1px solid var(--rule); padding: 0 0 0 1.75rem; gap: 1rem; }
     .pair { flex-direction: column; align-items: center; }
     .pair :global(.lg) { width: 200px; }
     .pair :global(.md) { width: 132px; }

@@ -1,116 +1,117 @@
 <script lang="ts">
   import { href } from '../lib/router';
-  import { chordOfTheDay, chordFrName, chordShape, FINGER_NAMES } from '../lib/theory';
-  import { pathOrder, progress, unlocked } from '../lib/stores';
+  import { chordOfTheDay, chordFrName, chordShape, FINGER_NAMES, INSTRUMENT_AU } from '../lib/theory';
+  import { pathOrder, knownSongs, knownChords, unlocked, instrument } from '../lib/stores';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import Scribble from '../components/Scribble.svelte';
 
-  const today = chordOfTheDay();
-  const shape = chordShape(today);
-  const fingersUsed = shape ? new Set(shape.fingers.filter(Boolean)).size : 0;
-  const todayTip = shape?.barre
-    ? `Un barré : couche l'${FINGER_NAMES[shape.barre.finger]} bien à plat, près de la frette.`
-    : fingersUsed <= 1
-      ? 'Un doigt, pas plus. Le genre d’accord qui donne confiance.'
-      : `${fingersUsed} doigts. Pose-les un par un, puis gratte doucement.`;
+  const today = $derived(chordOfTheDay($instrument));
+  const shape = $derived(chordShape(today, $instrument));
+  const todayTip = $derived.by(() => {
+    if (!shape) return '';
+    const used = new Set(shape.fingers.filter(Boolean)).size;
+    if (shape.barre && shape.barre.to - shape.barre.from >= 3) return `Un barré. Couche l'${FINGER_NAMES[shape.barre.finger]} bien à plat, juste derrière la frette, et ne force pas avec le pouce.`;
+    if (shape.barre) return `Un petit barré avec l'${FINGER_NAMES[shape.barre.finger]}. Appuie près de la frette.`;
+    if (used <= 1) return 'Un seul doigt. Vérifie que les cordes à vide sonnent bien.';
+    return `${used} doigts. Pose d'abord celui qui est le plus loin du sillet, les autres suivent.`;
+  });
 
-  const next = $derived(pathOrder.find((s) => $unlocked.has(s.id) && !$progress.knownSongs.includes(s.id)) ?? pathOrder[0]);
-  const count = $derived($progress.knownSongs.length);
+  const next = $derived($pathOrder.find((s) => $unlocked.has(s.id) && !$knownSongs.has(s.id)) ?? $pathOrder[0]);
+  const close = $derived(
+    $pathOrder
+      .filter((s) => s.id !== next.id)
+      .map((s) => ({ song: s, missing: s.chords.filter((c) => !$knownChords.has(c)) }))
+      .sort((a, b) => a.missing.length - b.missing.length || a.song.level.score - b.song.level.score)
+      .slice(0, 4)
+  );
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 </script>
 
 <div class="page home">
-  <section class="hero">
-    <div class="say">
-      <p class="kicker">Koa · méthode de ukulélé</p>
-      <h1>Trois accords, et tu joues déjà une <em>vraie</em> chanson.</h1>
-      <p class="lede">Pas de solfège pour commencer. Des accords bien dessinés, des chansons qui défilent à ton rythme, et un peu de patience.</p>
-    </div>
+  <h1 class="claim">Deux accords suffisent pour ta première chanson.</h1>
 
-    <figure class="daily" aria-labelledby="daily-title">
-      <p class="kicker" id="daily-title">Accord du jour · <span class="cap">{date}</span></p>
-      <div class="daily-body">
-        <ChordDiagram name={today} size="xl" showFr />
-        <div class="note">
-          <Scribble kind="arrow-down" width={44} height={44} />
-          <p class="hand">Touche-le pour l'entendre.</p>
-        </div>
-      </div>
-      <figcaption class="small muted">{todayTip}</figcaption>
-    </figure>
-  </section>
-
-  <section class="start">
-    <div class="start-num"><span class="num">À jouer maintenant</span></div>
-    <div class="start-main">
-      <h2><a href={href('/chanson/' + next.id)}>{next.title}</a></h2>
-      <p class="muted">{next.artist} · {next.level.label} · {next.chords.map(chordFrName).join(', ')}</p>
+  <div class="top">
+    <section class="now" aria-labelledby="now-title">
+      <p class="label">À jouer maintenant, {INSTRUMENT_AU[$instrument]}</p>
+      <h2 id="now-title"><a href={href('/chanson/' + next.id)}>{next.title}</a></h2>
+      <p class="muted meta">
+        {next.chords.map(chordFrName).join(', ')} · {next.tempo} bpm · {next.level.label.toLowerCase()}
+      </p>
       <div class="mini">
         {#each next.chords as c}<ChordDiagram name={c} size="sm" />{/each}
       </div>
-      <a class="btn" href={href('/chanson/' + next.id)}>Ouvrir la chanson</a>
-    </div>
-  </section>
+      <div class="row">
+        <a class="btn" href={href('/chanson/' + next.id)}>Ouvrir la chanson</a>
+        <a class="plain" href={href('/chansons')}>Toutes les chansons</a>
+      </div>
+    </section>
 
-  <section class="how" aria-labelledby="how-title">
-    <h2 id="how-title" class="visually-hidden">Comment on avance</h2>
-    <ol>
-      <li>
-        <span class="num">01</span>
-        <div><h3>Apprends deux accords</h3><p class="muted">Do et Sol 7 suffisent pour une dizaine de chansons. Le <a href={href('/accords')}>dictionnaire</a> te montre où poser chaque doigt.</p></div>
-      </li>
-      <li>
-        <span class="num">02</span>
-        <div><h3>Change sans t'arrêter</h3><p class="muted">Le <a href={href('/exercices')}>changement éclair</a> compte tes passages propres en une minute. Bats ton record, pas celui des autres.</p></div>
-      </li>
-      <li>
-        <span class="num">03</span>
-        <div><h3>Joue lentement, puis moins lentement</h3><p class="muted">Le lecteur démarre à 70 % du tempo. Monte quand ça sonne. {count ? `Tu sais déjà jouer ${count} chanson${count > 1 ? 's' : ''}.` : ''}</p></div>
-      </li>
-    </ol>
+    <figure class="daily" aria-labelledby="daily-title">
+      <h2 id="daily-title" class="label">Accord du jour, {date}</h2>
+      <div class="daily-body">
+        <ChordDiagram name={today} size="lg" showFr />
+        <div class="note">
+          <Scribble kind="arrow-down" width={40} height={40} />
+          <p class="hand">touche-le pour l'entendre</p>
+        </div>
+      </div>
+      <figcaption>{todayTip}</figcaption>
+    </figure>
+  </div>
+
+  <section class="close" aria-labelledby="close-title">
+    <h2 id="close-title">Ensuite</h2>
+    <ul>
+      {#each close as { song, missing }}
+        <li>
+          <a href={href('/chanson/' + song.id)}>{song.title}</a>
+          <span class="mono chords">{song.chords.join(' ')}</span>
+          <span class="small muted">
+            {missing.length === 0 ? 'Tu as tous les accords.' : missing.length === 1 ? `Il te manque ${chordFrName(missing[0])}.` : `${missing.length} accords à apprendre.`}
+          </span>
+        </li>
+      {/each}
+    </ul>
   </section>
 </div>
 
 <style>
-  .hero {
+  .claim {
+    font-size: var(--step-3);
+    max-width: 22ch;
+    padding-bottom: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+  }
+  .top {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem;
-    padding-bottom: clamp(2rem, 1rem + 4vw, 4.5rem); border-bottom: 1px solid var(--rule-strong);
+    border-top: 1px solid var(--rule-strong);
+    padding-block: clamp(1.75rem, 1rem + 2vw, 3rem);
   }
-  .say { display: grid; gap: 1.25rem; align-content: start; }
-  h1 { max-width: 13ch; }
-  h1 em { color: var(--wood); }
-  .lede { max-width: 40ch; font-family: var(--serif); font-variation-settings: 'opsz' 24; font-size: var(--step-1); line-height: 1.4; color: var(--ink-2); }
-  .daily { margin: 0; display: grid; gap: 0.75rem; justify-items: start; }
-  .cap { text-transform: none; }
-  .daily-body { display: flex; align-items: flex-end; gap: 0.5rem; }
-  .note { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; padding-bottom: 3rem; max-width: 9rem; }
-  .note p { font-size: var(--step-0); line-height: 1.2; }
-  .daily figcaption { max-width: 32ch; }
   @media (min-width: 880px) {
-    .hero { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; }
-    .daily { padding-left: 2rem; border-left: 1px solid var(--rule); }
+    .top { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 3.5rem; }
+    .daily { border-left: 1px solid var(--rule); padding-left: 2.5rem; }
   }
-
-  .start {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem;
-    padding-block: clamp(2rem, 1rem + 3vw, 3.5rem); border-bottom: 1px solid var(--rule);
+  .label { font: 400 var(--step--1) / 1.4 var(--sans); color: var(--ink-2); margin: 0 0 0.6rem; }
+  .now h2 { font-size: var(--step-4); }
+  .now h2 a { color: var(--ink); text-decoration: none; }
+  .now h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.12em; }
+  .meta { margin-top: 0.6rem; }
+  .mini { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 1.25rem 0 1.5rem; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; }
+  .plain { color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; }
+  .daily { margin: 0; display: grid; justify-items: start; align-content: start; }
+  .daily-body { display: flex; align-items: flex-end; gap: 0.25rem; }
+  .note { display: flex; flex-direction: column; gap: 0.15rem; padding-bottom: 2.75rem; max-width: 8rem; }
+  .note p { line-height: 1.2; }
+  figcaption { margin-top: 0.75rem; max-width: 34ch; font-size: var(--step--1); color: var(--ink-2); }
+  .close { border-top: 1px solid var(--rule); padding-top: 1.5rem; }
+  .close h2 { font: 600 var(--step-0) var(--sans); margin-bottom: 0.5rem; }
+  .close ul { list-style: none; margin: 0; padding: 0; }
+  .close li {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem 1.5rem; align-items: baseline;
+    padding: 0.85rem 0; border-bottom: 1px solid var(--rule);
   }
-  .start-main { display: grid; gap: 0.75rem; justify-items: start; }
-  .start h2 a { color: var(--ink); text-decoration: none; }
-  .start h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
-  .mini { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin-block: 0.5rem; }
-  @media (min-width: 880px) { .start { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); } }
-
-  .how ol { list-style: none; margin: 0; padding: 0; }
-  .how li {
-    display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 1rem;
-    padding: 1.5rem 0; border-bottom: 1px solid var(--rule);
-  }
-  .how li { align-content: start; }
-  .how li div { display: grid; gap: 0.35rem; max-width: 56ch; }
-  .how h3 { font-size: var(--step-1); }
-  @media (min-width: 880px) {
-    .how ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem; }
-    .how li { grid-template-columns: minmax(0, 1fr); border-bottom: 0; }
-  }
+  @media (min-width: 720px) { .close li { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr); } }
+  .close a { font-family: var(--serif); font-size: var(--step-1); color: var(--ink); text-decoration: none; }
+  .close a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+  .chords { font-size: var(--step--1); }
 </style>

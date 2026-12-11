@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte';
   import { route, linkHandler, href } from './lib/router';
-  import { theme } from './lib/stores';
+  import { theme, instrument, setInstrument } from './lib/stores';
   import InstallPrompt from './components/InstallPrompt.svelte';
   import Home from './pages/Home.svelte';
   import Chords from './pages/Chords.svelte';
@@ -34,7 +34,7 @@
     { name: 'reglages', path: '/reglages', label: 'Réglages' }
   ];
   const titles: Record<string, string> = {
-    home: 'Koa — le ukulélé, chanson après chanson',
+    home: 'Koa — ukulélé et guitare, chanson après chanson',
     accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
@@ -44,6 +44,10 @@
     document.title = titles[$route.name];
   });
 
+  let headerH = $state(57);
+  $effect(() => {
+    document.documentElement.style.setProperty('--header-h', headerH + 'px');
+  });
   let main: HTMLElement;
   let first = true;
   $effect(() => {
@@ -76,7 +80,7 @@
 
 <a class="skip-link" href="#contenu">Aller au contenu</a>
 
-<header class="top">
+<header class="top" bind:clientHeight={headerH}>
   <div class="bar">
     <a class="brand" href={href('/')} aria-label="Koa, accueil">
       <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
@@ -85,6 +89,10 @@
       </svg>
       <span>Koa</span>
     </a>
+    <div class="inst" role="group" aria-label="Instrument">
+      <button aria-pressed={$instrument === 'ukulele'} onclick={() => setInstrument('ukulele')}>Ukulélé</button>
+      <button aria-pressed={$instrument === 'guitar'} onclick={() => setInstrument('guitar')}>Guitare</button>
+    </div>
     <nav aria-label="Principale">
       <ul>
         {#each nav as n}
@@ -105,7 +113,7 @@
 
 <footer class="foot">
   <div class="foot-in">
-    <p class="small muted">Koa · fait à la main · fonctionne sans compte et hors ligne. Les chansons proposées sont du domaine public.</p>
+    <p class="small muted">Koa, pour le ukulélé et la guitare. Sans compte, utilisable hors ligne. Chansons du domaine public.</p>
     <InstallPrompt />
   </div>
 </footer>
@@ -136,6 +144,15 @@
     font: 500 1.5rem/1 var(--serif); font-variation-settings: 'opsz' 72;
     color: var(--ink); text-decoration: none; min-height: 44px; flex: none;
   }
+  .inst { display: flex; flex: none; border: 1px solid var(--rule-strong); }
+  .inst button {
+    min-height: 34px; padding: 0 0.7rem; border: 0; background: transparent; color: var(--ink-2);
+    font: 500 var(--step--1) / 1 var(--sans); cursor: pointer; position: relative;
+    transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  }
+  .inst button + button { border-left: 1px solid var(--rule-strong); }
+  .inst button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+  .inst button::after { content: ''; position: absolute; inset: -5px 0; }
   nav { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   nav::-webkit-scrollbar { display: none; }
   ul { list-style: none; margin: 0; padding: 0 1.5rem 0 0; display: flex; gap: 0.2rem; justify-content: flex-end; }
@@ -150,8 +167,12 @@
   nav a[aria-current='page']::after {
     content: ''; position: absolute; left: 0.6rem; right: 0.6rem; bottom: 8px; height: 1px; background: var(--ink);
   }
-  @media (max-width: 720px) {
-    ul { justify-content: flex-start; }
+  @media (max-width: 860px) {
+    .bar { flex-wrap: wrap; gap: 0 1rem; padding-top: 0.35rem; }
+    .inst { margin-left: auto; }
+    nav { flex: 1 1 100%; order: 3; border-top: 1px solid var(--rule); }
+    ul { justify-content: flex-start; padding-left: 0; }
+    nav a:first-child { padding-left: 0; }
     nav { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   }
   main { outline: none; min-height: 70vh; }

@@ -4,7 +4,7 @@
 // Directives reconnues : {title}/{t}, {subtitle}/{st}, {artist}, {key}, {tempo}, {time},
 // {comment}/{c}, {start_of_chorus}/{soc}, {end_of_chorus}/{eoc}, {start_of_verse}/{sov},
 // {end_of_verse}/{eov}, {x_strum: ↓ ↓↑ ↑↓↑}, {x_source: …}.
-import { chordDifficulty, parseChord, transposeChord } from './theory';
+import { chordDifficulty, parseChord, transposeChord, type Instrument } from './theory';
 
 export interface Segment {
   chord?: string;
@@ -38,6 +38,8 @@ export interface Song {
   chords: string[];
   totalBeats: number;
   builtIn: boolean;
+  instrument: Instrument;
+  baseTranspose: number; // transposition appliquée par défaut (guitare : tonalité plus facile)
   level: Level;
 }
 export interface Level {
@@ -59,7 +61,7 @@ export function slug(s: string): string {
     .slice(0, 60) || 'chanson';
 }
 
-export function parseChordPro(source: string, builtIn = false, transpose = 0): Song {
+export function parseChordPro(source: string, builtIn = false, transpose = 0, instrument: Instrument = 'ukulele'): Song {
   const meta: Record<string, string> = {};
   const lines: Line[] = [];
   const events: ChordEvent[] = [];
@@ -142,6 +144,8 @@ export function parseChordPro(source: string, builtIn = false, transpose = 0): S
     chords,
     totalBeats: beat,
     builtIn,
+    instrument,
+    baseTranspose: transpose,
     level: { score: 0, label: 'Facile', rank: 1, chordCount: 0, changesPerBar: 0, rhythm: '' }
   };
   song.level = songLevel(song);
@@ -149,13 +153,13 @@ export function parseChordPro(source: string, builtIn = false, transpose = 0): S
 }
 
 /** Difficulté : nombre d'accords, vitesse des changements, accord le plus dur, rythme. */
-export function songLevel(song: Pick<Song, 'chords' | 'events' | 'tempo' | 'beatsPerBar' | 'totalBeats' | 'strum'>): Level {
+export function songLevel(song: Pick<Song, 'chords' | 'events' | 'tempo' | 'beatsPerBar' | 'totalBeats' | 'strum' | 'instrument'>): Level {
   const chordCount = song.chords.length;
   const bars = Math.max(1, song.totalBeats / song.beatsPerBar);
   const changes = song.events.filter((e, i) => i > 0 && e.chord !== song.events[i - 1].chord).length;
   const changesPerBar = changes / bars;
   const secondsPerChange = changes ? (song.totalBeats * 60) / song.tempo / changes : 99;
-  const hardest = Math.max(0, ...song.chords.map(chordDifficulty));
+  const hardest = Math.max(0, ...song.chords.map((c) => chordDifficulty(c, song.instrument)));
   const strumHits = song.strum.replace(/[^↓↑]/g, '').length;
   const score =
     chordCount * 0.9 +
@@ -176,22 +180,21 @@ export function songLevel(song: Pick<Song, 'chords' | 'events' | 'tempo' | 'beat
 }
 
 /** Coût de jeu d'une liste d'accords (le plus dur compte double). */
-function cost(chords: string[]): number {
-  const d = chords.map(chordDifficulty);
+function cost(chords: string[], inst: Instrument): number {
+  const d = chords.map((c) => chordDifficulty(c, inst));
   return d.reduce((a, b) => a + b, 0) + Math.max(0, ...d);
 }
 
 /** Cherche la transposition la plus facile à jouer (entre -5 et +6 demi-tons). */
 export function easiestTranspose(song: Song, current = 0): { semis: number; gain: number } {
-  const base = cost(song.chords.map((c) => transposeChord(c, current)));
+  const inst = song.instrument;
+  const base = cost(song.chords.map((c) => transposeChord(c, current)), inst);
   let best = { semis: current, c: base };
   for (let s = -5; s <= 6; s++) {
-    const c = cost(song.chords.map((x) => transposeChord(x, s)));
+    const c = cost(song.chords.map((x) => transposeChord(x, s)), inst);
     if (c < best.c - 0.5) best = { semis: s, c };
   }
   return { semis: best.semis, gain: Math.round((base - best.c) * 10) / 10 };
 }
 
-export function songFromSource(source: string, builtIn: boolean, transpose = 0): Song {
-  return parseChordPro(source, builtIn, transpose);
-}
+

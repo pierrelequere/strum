@@ -1,12 +1,14 @@
 # Koa
 
-Apprendre le ukulélé avec de vraies chansons. Site web installable (PWA), utilisable hors ligne, sans compte ni serveur.
+Apprendre le ukulélé ou la guitare avec de vraies chansons. Site web installable (PWA), utilisable hors ligne, sans compte ni serveur.
 
-- **Accords** : 192 accords (12 fondamentales × 16 couleurs), dessinés en SVG comme dans une vieille méthode imprimée. Au clic, l'accord est joué corde par corde puis gratté (synthèse Karplus-Strong, aucun fichier audio). Mode gaucher, Sol grave, vue « main ».
-- **Chansons** : 8 chansons du domaine public au format ChordPro, classées par difficulté. Import de tes propres chansons (texte collé ou fichier `.cho`).
+Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagrammes (4 ou 6 cordes), son, accordeur, manche, chansons, exercices. Chaque instrument garde sa propre progression.
+
+- **Accords** : 192 accords par instrument (12 fondamentales × 16 couleurs), dessinés en SVG comme dans une vieille méthode imprimée. Au clic, l'accord est joué corde par corde puis gratté (synthèse Karplus-Strong, aucun fichier audio). Mode gaucher, Sol grave (ukulélé), vue « main ».
+- **Chansons** : 8 chansons du domaine public au format ChordPro, classées par difficulté pour chaque instrument. À la guitare, elles démarrent dans la tonalité la plus simple (sans barré), la tonalité d'origine reste à un clic. Import de tes propres chansons (texte collé ou fichier `.cho`).
 - **Lecteur** : accords au-dessus des syllabes, défilement au tempo, accord en cours et suivant en grand, compte à rebours avant chaque changement, tempo de 40 % à 100 %, boucle sur un passage, transposition avec suggestion de la tonalité la plus facile, écran « Ce qu'il te faut », écran maintenu allumé (Wake Lock).
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
-- **Outils** : accordeur au micro (autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
+- **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -83,7 +85,7 @@ koa/
 
 ## Les chansons
 
-| Chanson | Origine | Accords |
+| Chanson | Origine | Accords (ukulélé, tonalité d’origine) |
 |---|---|---|
 | Au clair de la lune | Traditionnel français | C G7 |
 | Frère Jacques | Traditionnel français | C G7 |
@@ -121,11 +123,11 @@ Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : 
 
 ## Notes techniques
 
-- **Doigtés** : les accords courants viennent d'une table « comme dans les méthodes » ; les autres sont trouvés par une recherche sur le manche (écart de 4 cases au plus, notes obligatoires présentes, doigts attribués automatiquement, barré détecté). Les 192 doigtés ont été vérifiés note par note.
-- **Difficulté d'une chanson** : nombre d'accords, accord le plus dur, vitesse des changements (en secondes et par mesure), densité du rythme, mesure à 3 temps.
+- **Doigtés** : les accords courants viennent d'une table « comme dans les méthodes », une par instrument ; les autres sont trouvés par une recherche sur le manche (fenêtre de 4 cases, notes obligatoires présentes, doigts attribués automatiquement, barré détecté ; à la guitare, la basse est la fondamentale et seules les cordes graves peuvent être étouffées). Les 384 doigtés (192 par instrument) ont été vérifiés note par note.
+- **Difficulté d'une chanson** : calculée pour chaque instrument à partir du nombre d'accords, de l'accord le plus dur (un barré complet compte lourd à la guitare), de la vitesse des changements, de la densité du rythme et de la mesure à 3 temps.
 - **Son** : chaque note est une ligne à retard amortie excitée par un bruit adouci (Karplus-Strong avec interpolation pour la justesse), mise en cache par hauteur.
 - **Métronome et lecteur** : un minuteur court planifie les clics 120 ms à l'avance sur `AudioContext.currentTime` ; l'affichage lit la même horloge dans `requestAnimationFrame`.
-- **Hors ligne** : Workbox met en cache l'appli, les polices, les icônes et les chansons dès la première visite. Les chansons importées, la progression et les records sont dans IndexedDB.
+- **Hors ligne** : Workbox met en cache l'appli, les polices, les icônes et les chansons dès la première visite. Les chansons importées, la progression et les records sont dans IndexedDB (entrées guitare préfixées `g:`).
 - **Accessibilité** : navigation clavier complète, lien d'évitement, `aria-label` descriptifs sur chaque diagramme (« Do majeur : annulaire case 3 corde La. À vide : Sol, Do, Mi. »), contrastes AA dans les trois thèmes, `prefers-reduced-motion` respecté. Espace lance ou arrête le lecteur ; pendant le changement éclair, Espace compte un changement.
 - **Polices** : Fraunces (titres), IBM Plex Sans (texte), IBM Plex Mono (accords, tempos), en woff2 latin auto-hébergés, `font-display: swap`, les deux du premier écran préchargées.
 

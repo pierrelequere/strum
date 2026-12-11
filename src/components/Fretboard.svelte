@@ -1,13 +1,16 @@
 <script lang="ts">
   // Manche complet, 12 cases. On tape une case : on entend la note et on lit son nom.
   import { playNote } from '../lib/audio';
-  import { STRINGS, stringMidi, midiName, NOTE_NAMES, frNote } from '../lib/theory';
+  import { TUNINGS, stringMidi, midiName, NOTE_NAMES, frNote } from '../lib/theory';
   import { prefs, progress } from '../lib/stores';
 
   const FRETS = 12;
   const MARKS = [3, 5, 7, 10, 12];
-  // Vue tablature : corde de La en haut, Sol en bas.
-  const rows = [3, 2, 1, 0];
+  // Vue tablature : la corde la plus aiguë en haut.
+  const inst = $derived($prefs.instrument);
+  const STRINGS = $derived(TUNINGS[inst]);
+  const rows = $derived(STRINGS.map((_, i) => STRINGS.length - 1 - i));
+  const sm = (s: number) => stringMidi(s, $prefs.lowG, inst);
 
   let last = $state<{ s: number; f: number } | null>(null);
   let mode = $state<'libre' | 'trouve'>('libre');
@@ -22,7 +25,7 @@
   const cols = $derived(lefty ? [...Array(FRETS + 1).keys()].reverse() : [...Array(FRETS + 1).keys()]);
 
   function tapCell(s: number, f: number) {
-    const midi = stringMidi(s, $prefs.lowG) + f;
+    const midi = sm(s) + f;
     playNote(midi, 0, 0.85);
     last = { s, f };
     if (mode === 'trouve') {
@@ -59,7 +62,7 @@
     progress.update((p) => ({ ...p, findNoteBest: Math.max(p.findNoteBest, found) }));
     mode = 'libre';
   }
-  const lastName = $derived(last ? midiName(stringMidi(last.s, $prefs.lowG) + last.f) : null);
+  const lastName = $derived(last ? midiName(sm(last.s) + last.f) : null);
 </script>
 
 <div class="fb">
@@ -83,7 +86,7 @@
 
   <div class="scroll">
     <table class="neck" class:lefty>
-      <caption class="visually-hidden">Manche du ukulélé, 12 cases</caption>
+      <caption class="visually-hidden">Manche ({inst === 'guitar' ? 'guitare' : 'ukulélé'}), 12 cases</caption>
       <thead>
         <tr>
           <th scope="col"><span class="visually-hidden">Corde</span></th>
@@ -95,7 +98,7 @@
           <tr>
             <th scope="row" class="mono sname">{STRINGS[s].name}</th>
             {#each cols as f}
-              {@const midi = stringMidi(s, $prefs.lowG) + f}
+              {@const midi = sm(s) + f}
               {@const n = midiName(midi)}
               <td class:open={f === 0} class:nut={(f === 0 && !lefty) || (f === 0 && lefty)}>
                 <button

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { href, navigate } from '../lib/router';
-  import { allSongs, progress, importSong, removeSong } from '../lib/stores';
-  import { chordFrName } from '../lib/theory';
+  import { allSongs, knownChords, knownSongs as knownSongsStore, prefs, importSong, removeSong } from '../lib/stores';
+  import { chordFrName, INSTRUMENT_AU } from '../lib/theory';
 
   let level = $state<0 | 1 | 2 | 3>(0);
   let onlyKnown = $state(false);
@@ -11,8 +11,8 @@
   let error = $state('');
   let busy = $state(false);
 
-  const known = $derived(new Set($progress.knownChords));
-  const knownSongs = $derived(new Set($progress.knownSongs));
+  const known = $derived($knownChords);
+  const knownSongs = $derived($knownSongsStore);
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const list = $derived(
     [...$allSongs]
@@ -68,11 +68,8 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Bibliothèque</span>
-      <h1>Chansons</h1>
-    </div>
-    <p class="lede">Classées de la plus douce à la plus costaude : nombre d'accords, vitesse des changements, rythme.</p>
+    <h1>Chansons</h1>
+    <p class="lede">De la plus simple à la plus difficile {INSTRUMENT_AU[$prefs.instrument]}, selon le nombre d'accords, leur difficulté et la vitesse des changements.</p>
   </header>
 
   <div class="tools">

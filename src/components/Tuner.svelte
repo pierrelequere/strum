@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { audio, playNote } from '../lib/audio';
   import { detectPitch, centsOff } from '../lib/pitch';
-  import { STRINGS, stringMidi, midiToFreq, midiName } from '../lib/theory';
+  import { TUNINGS, stringMidi, midiToFreq, midiName } from '../lib/theory';
   import { prefs } from '../lib/stores';
 
   let mic = $state<'off' | 'asking' | 'on' | 'denied' | 'unsupported'>('off');
@@ -16,7 +16,13 @@
   let raf = 0;
   let lastHeard = 0;
 
-  const targets = $derived(STRINGS.map((s, i) => ({ ...s, midi: stringMidi(i, $prefs.lowG), i })));
+  const inst = $derived($prefs.instrument);
+  const targets = $derived(TUNINGS[inst].map((s, i) => ({ ...s, midi: stringMidi(i, $prefs.lowG, inst), i })));
+  $effect(() => {
+    inst;
+    target = null;
+    detected = 0;
+  });
   const active = $derived(target ?? detected);
   const goal = $derived(targets[active]);
   const inTune = $derived(freq !== null && Math.abs(cents) <= 5);
@@ -131,7 +137,7 @@
   <div class="strings" role="group" aria-label="Corde à accorder">
     <button class="chip" aria-pressed={target === null} onclick={() => (target = null)}>Auto</button>
     {#each targets as t, i}
-      <button class="chip mono" aria-pressed={target === i || (target === null && mic === 'on' && detected === i)} onclick={() => (target = i)}>{t.name}{i === 0 && $prefs.lowG ? '3' : ''}</button>
+      <button class="chip mono" aria-pressed={target === i || (target === null && mic === 'on' && detected === i)} onclick={() => (target = i)}>{t.name}{inst === 'ukulele' && i === 0 && $prefs.lowG ? '3' : ''}</button>
     {/each}
   </div>
 
@@ -148,7 +154,7 @@
   </div>
   {#if mic === 'denied'}<p class="small warn" role="alert">Le micro a été refusé. Autorise-le dans les réglages du navigateur, ou accorde à l'oreille avec les notes de référence.</p>{/if}
   {#if mic === 'unsupported'}<p class="small warn" role="alert">Ce navigateur ne donne pas accès au micro. Les notes de référence marchent quand même.</p>{/if}
-  <p class="small muted">Accordage standard G C E A{$prefs.lowG ? ', avec le Sol grave' : ''}. Le micro reste sur ton appareil, rien n'est enregistré.</p>
+  <p class="small muted">{inst === 'guitar' ? 'Accordage standard E A D G B E.' : `Accordage standard G C E A${$prefs.lowG ? ', avec le Sol grave' : ''}.`} Le micro reste sur ton appareil, rien n'est enregistré.</p>
 </div>
 
 <style>

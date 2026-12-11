@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { allChords, chordFrName, chordShape, shapeLabel, shapeMidis, parseChord } from '../lib/theory';
+  import { allChords, chordFrName, chordShape, shapeLabel, shapeMidis, parseChord, INSTRUMENT_LE } from '../lib/theory';
   import { playChord } from '../lib/audio';
-  import { prefs, progress, toggleKnownChord } from '../lib/stores';
+  import { prefs, knownChords, toggleKnownChord } from '../lib/stores';
   import { route } from '../lib/router';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import HandView from '../components/HandView.svelte';
@@ -65,8 +65,9 @@
     const fam = FAMILIES.find((f) => f.id === family)!;
     return fam.test(n.replace(/^[A-G][#b]?/, '')) && matches(n, query);
   }));
-  const known = $derived(new Set($progress.knownChords));
-  const sel = $derived(chordShape(selected));
+  const known = $derived($knownChords);
+  const inst = $derived($prefs.instrument);
+  const sel = $derived(chordShape(selected, inst));
 
   function pick(n: string) {
     selected = n;
@@ -79,11 +80,8 @@
 
 <div class="page">
   <header class="page-head">
-    <div>
-      <span class="num">Dictionnaire</span>
-      <h1>Accords</h1>
-    </div>
-    <p class="lede">{ALL.length} accords, tous jouables. Cherche « Bb », « sus4 », « m7 » ou « fa mineur ».</p>
+    <h1>Accords</h1>
+    <p class="lede">{ALL.length} accords pour {INSTRUMENT_LE[inst]}. Cherche « Bb », « sus4 », « m7 » ou « fa mineur ».</p>
   </header>
 
   <div class="layout">
@@ -98,10 +96,10 @@
           <ChordDiagram name={selected} size="xl" showName={false} />
         {/if}
       </div>
-      <p class="small muted desc">{shapeLabel(selected, sel, $prefs.lefty)}</p>
+      <p class="small muted desc">{shapeLabel(selected, sel, $prefs.lefty, inst)}</p>
       <div class="actions">
-        <button class="btn" onclick={() => sel && playChord(shapeMidis(sel, $prefs.lowG), 'arpeggio')}>Corde par corde</button>
-        <button class="btn-quiet" onclick={() => sel && playChord(shapeMidis(sel, $prefs.lowG), 'strum')}>Gratté</button>
+        <button class="btn" onclick={() => sel && playChord(shapeMidis(sel, $prefs.lowG, inst), 'arpeggio')}>Corde par corde</button>
+        <button class="btn-quiet" onclick={() => sel && playChord(shapeMidis(sel, $prefs.lowG, inst), 'strum')}>Gratté</button>
         <button class="chip" aria-pressed={showHand} onclick={() => (showHand = !showHand)}>Vue main</button>
         <button class="chip" aria-pressed={$prefs.lefty} onclick={() => prefs.update((p) => ({ ...p, lefty: !p.lefty }))}>Gaucher</button>
       </div>
@@ -144,7 +142,7 @@
   .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; }
   @media (min-width: 900px) {
     .layout { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 3rem; }
-    .detail { position: sticky; top: 80px; align-self: start; }
+    .detail { position: sticky; top: calc(var(--header-h, 57px) + 24px); align-self: start; }
   }
   .detail { display: grid; gap: 1rem; justify-items: start; }
   .detail h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; }

@@ -103,6 +103,15 @@ koa/
 
 Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : elle est encore protégée.
 
+### Les cours et le parcours de 1 à 7
+
+- **Accueil** : un parcours en 7 étapes (ton instrument, notes et diagrammes, premiers accords, rythme, première chanson, gammes et blues, rock), avec l'étape à faire maintenant et un bouton « Continuer ». Une étape est faite quand ses leçons sont cochées (« J'ai compris, leçon terminée »), gardées sur l'appareil (clé `lessons`).
+- **`/cours`** : Les bases (`/bases`), puis trois cours écrits en données dans `src/lib/courses.ts`, avec des variantes ukulélé et guitare :
+  - **Les gammes** : gamme majeure (Do), pentatonique mineure (La, la « boîte » de la 5ᵉ case à la guitare), gamme blues, première improvisation sur une grille ;
+  - **Le blues** : grille de 12 mesures en La (I–IV–V), accords de septième, shuffle, riff de boogie ;
+  - **Le rock** : rythmique en croches, power chords (tablatures), grilles I–IV–V et I–♭VII–IV, premier solo.
+- Composants : `ScaleView` (la gamme sur le manche, à écouter en montant et en descendant, fondamentale en couleur), `ProgressionPlayer` (une grille jouée en boucle, rythmiques pop, rock ou shuffle, tempo réglable, mesure en cours en surbrillance), `LessonDone`.
+
 ### Les bases : un cours express par instrument
 
 `/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
   import ChordDiagram from '../components/ChordDiagram.svelte';
+  import LessonDone from '../components/LessonDone.svelte';
   import { href } from '../lib/router';
   import { instrument, prefs } from '../lib/stores';
   import { playNote, playChord, strumAt, audio, Metronome } from '../lib/audio';
@@ -134,6 +135,7 @@
 
 <div class="page">
   <header class="page-head">
+    <a class="small" href={href('/cours')}>← Cours</a>
     <h1>Les bases</h1>
     <p class="lede">
       Tout ce qu’il faut pour commencer {INSTRUMENT_LE[inst]}, en sept petites leçons. Compte une dizaine de minutes.
@@ -167,6 +169,7 @@
         <li><strong>Accorde-toi avant chaque séance</strong> : un instrument désaccordé sonne faux même quand tu joues juste. <a href={href('/outils')}>Ouvrir l’accordeur</a></li>
       </ul>
     </div>
+    <LessonDone id="bases/instrument" />
   </section>
 
   <!-- 2 -->
@@ -212,6 +215,7 @@
       </div>
       <p class="small muted">Les cases en clair sont les sept notes « naturelles » ; les autres sont des dièses ou des bémols.</p>
     </div>
+    <LessonDone id="bases/notes" />
   </section>
 
   <!-- 3 -->
@@ -242,6 +246,7 @@
   ? 'A |-----------------0--2--3--\nE |--------0--1--3-----------\nC |--0--2--------------------\nG |--------------------------'
   : 'e |---------------------------\nB |--------------------0--1---\nG |--------------0--2---------\nD |-----0--2--3---------------\nA |--3------------------------\nE |---------------------------'}</pre>
     </div>
+    <LessonDone id="bases/lire" />
   </section>
 
   <!-- 4 -->
@@ -272,6 +277,7 @@
         <li><strong>Majeur</strong> = fondamentale, puis 4 demi-tons plus haut (la tierce), puis 3 de plus (la quinte). <strong>Mineur</strong> = 3 demi-tons, puis 4 : une seule note change, et tout le caractère change.</li>
       </ul>
     </div>
+    <LessonDone id="bases/accords" />
   </section>
 
   <!-- 5 -->
@@ -308,6 +314,7 @@
         <p class="small muted">Commence par « 4 coups vers le bas » sur l’accord {c.first[0]}. Quand c’est facile, passe au suivant.</p>
       </div>
     </div>
+    <LessonDone id="bases/rythme" />
   </section>
 
   <!-- 6 -->
@@ -329,6 +336,7 @@
         {/each}
       </div>
     </div>
+    <LessonDone id="bases/changer" />
   </section>
 
   <!-- 7 -->
@@ -344,6 +352,7 @@
       </div>
       <p class="small muted">Un conseil : 10 minutes chaque jour valent mieux qu’une heure le dimanche. Les bouts des doigts piquent au début, c’est normal ; ça passe en une ou deux semaines.</p>
     </div>
+    <LessonDone id="bases/suite" />
   </section>
 </div>
 

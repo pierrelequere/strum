@@ -10,6 +10,7 @@
   import Lecteur from './pages/Lecteur.svelte';
   import Bases from './pages/Bases.svelte';
   import Importer from './pages/Importer.svelte';
+  import Cours from './pages/Cours.svelte';
   import Catalog from './pages/Catalog.svelte';
   import SongPage from './pages/SongPage.svelte';
   import Exercises from './pages/Exercises.svelte';
@@ -27,6 +28,7 @@
     lecteur: Lecteur,
     bases: Bases,
     importer: Importer,
+    cours: Cours,
     catalogue: Catalog,
     exercices: Exercises,
     outils: Tools,
@@ -35,14 +37,14 @@
     notfound: NotFound,
   };
   const nav = [
-    { name: 'bases', path: '/bases', label: 'Les bases' },
+    { name: 'cours', path: '/cours', label: 'Cours' },
     { name: 'chansons', path: '/chansons', label: 'Chansons' },
     { name: 'accords', path: '/accords', label: 'Accords' },
     { name: 'lecteur', path: '/lecteur', label: 'Lecteur' }
   ];
   const titles: Record<string, string> = {
     home: 'Koa — ukulélé et guitare, chanson après chanson',
-    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', lecteur: 'Lecteur · Koa', bases: 'Les bases · Koa', importer: 'Envoyer à Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', lecteur: 'Lecteur · Koa', bases: 'Les bases · Koa', importer: 'Envoyer à Koa', cours: 'Cours · Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
 
@@ -104,7 +106,7 @@
       <ul>
         {#each nav as n}
           <li>
-            <a href={href(n.path)} aria-current={$route.name === n.name || (['chanson', 'catalogue'].includes($route.name) && n.name === 'chansons') || (['exercices', 'progres'].includes($route.name) && n.name === 'bases') ? 'page' : undefined}>{n.label}</a>
+            <a href={href(n.path)} aria-current={$route.name === n.name || (['chanson', 'catalogue'].includes($route.name) && n.name === 'chansons') || (['exercices', 'progres', 'bases'].includes($route.name) && n.name === 'cours') ? 'page' : undefined}>{n.label}</a>
           </li>
         {/each}
       </ul>

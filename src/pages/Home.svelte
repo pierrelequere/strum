@@ -1,9 +1,15 @@
 <script lang="ts">
   import { href } from '../lib/router';
   import { chordOfTheDay, chordFrName, chordShape, FINGER_NAMES, INSTRUMENT_AU } from '../lib/theory';
-  import { pathOrder, knownSongs, knownChords, unlocked, instrument } from '../lib/stores';
+  import { pathOrder, knownSongs, unlocked, instrument } from '../lib/stores';
   import ChordDiagram from '../components/ChordDiagram.svelte';
   import Scribble from '../components/Scribble.svelte';
+  import { PATH, lessonsDone } from '../lib/courses';
+
+  // Le parcours de 1 à 7 : l'étape à faire maintenant est la première pas encore faite.
+  const steps = $derived(PATH.map((p) => ({ ...p, ok: p.done($lessonsDone, $knownSongs.size) })));
+  const doneCount = $derived(steps.filter((s) => s.ok).length);
+  const nextStep = $derived(steps.find((s) => !s.ok) ?? null);
 
   const today = $derived(chordOfTheDay($instrument));
   const shape = $derived(chordShape(today, $instrument));
@@ -17,24 +23,37 @@
   });
 
   const next = $derived($pathOrder.find((s) => $unlocked.has(s.id) && !$knownSongs.has(s.id)) ?? $pathOrder[0]);
-  const close = $derived(
-    $pathOrder
-      .filter((s) => s.id !== next.id)
-      .map((s) => ({ song: s, missing: s.chords.filter((c) => !$knownChords.has(c)) }))
-      .sort((a, b) => a.missing.length - b.missing.length || a.song.level.score - b.song.level.score)
-      .slice(0, 4)
-  );
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 </script>
 
 <div class="page home">
   <h1 class="claim">Deux accords suffisent pour ta première chanson.</h1>
 
-  <a class="start" href={href('/bases')}>
-    <span class="label">Tu débutes ?</span>
-    <span class="start-t">Commence par les bases : les notes, les accords, le rythme.</span>
-    <span class="small muted">Sept petites leçons, environ dix minutes, avec des exemples à écouter. →</span>
-  </a>
+  <section class="path" aria-labelledby="path-title">
+    <div class="path-head">
+      <h2 id="path-title">Ton parcours, de 1 à 7</h2>
+      <p class="small muted">{doneCount} / 7 étapes · coche « J'ai compris » à la fin de chaque leçon</p>
+    </div>
+    {#if nextStep}
+      <a class="btn go" href={href(nextStep.href)}>{doneCount ? 'Continuer' : 'Commencer'} : {nextStep.n}. {nextStep.title} →</a>
+    {:else}
+      <p class="bravo">Bravo, tu as fait tout le parcours. Choisis une chanson et joue !</p>
+    {/if}
+    <ol class="steps">
+      {#each steps as st (st.n)}
+        <li class:ok={st.ok} class:next={nextStep?.n === st.n}>
+          <a href={href(st.href)}>
+            <span class="n mono" aria-hidden="true">{st.ok ? '✓' : st.n}</span>
+            <span class="st-body">
+              <span class="st-t">{st.title}</span>
+              <span class="small muted">{st.text}</span>
+            </span>
+            <span class="state small">{st.ok ? 'fait' : nextStep?.n === st.n ? 'maintenant' : ''}</span>
+          </a>
+        </li>
+      {/each}
+    </ol>
+  </section>
 
   <div class="top">
     <section class="now" aria-labelledby="now-title">
@@ -65,29 +84,28 @@
     </figure>
   </div>
 
-  <section class="close" aria-labelledby="close-title">
-    <h2 id="close-title">Ensuite</h2>
-    <ul>
-      {#each close as { song, missing }}
-        <li>
-          <a href={href('/chanson/' + song.id)}>{song.title}</a>
-          <span class="mono chords">{song.chords.join(' ')}</span>
-          <span class="small muted">
-            {missing.length === 0 ? 'Tu as tous les accords.' : missing.length === 1 ? `Il te manque ${chordFrName(missing[0])}.` : `${missing.length} accords à apprendre.`}
-          </span>
-        </li>
-      {/each}
-    </ul>
-  </section>
+
 </div>
 
 <style>
-  .start {
-    display: grid; gap: 0.25rem; margin-bottom: 2rem; padding: 1rem 1.25rem; max-width: 640px;
-    border: 1px solid var(--accent); box-shadow: inset 4px 0 0 var(--accent); color: var(--ink); text-decoration: none;
-  }
-  .start:hover { background: var(--paper-2); }
-  .start-t { font-family: var(--serif); font-size: var(--step-1); }
+  .path { display: grid; gap: 1rem; margin-bottom: 2.5rem; }
+  .path-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1rem; }
+  .path-head h2 { font-size: var(--step-2); }
+  .go { justify-self: start; font-size: var(--step-0); }
+  .bravo { font-family: var(--serif); font-size: var(--step-1); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 880px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; } }
+  .steps a { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.7rem 0.9rem; border: 1px solid var(--rule); color: var(--ink); text-decoration: none; min-height: 64px; }
+  .steps a:hover { border-color: var(--ink); }
+  .n { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--rule-strong); font-size: var(--step-0); }
+  .st-body { display: grid; gap: 0.1rem; }
+  .st-t { font-family: var(--serif); font-size: var(--step-1); line-height: 1.15; }
+  .state { color: var(--ink-2); }
+  .ok .n { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .ok .st-t { color: var(--ink-2); }
+  .next a { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .next .n { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  .next .state { color: var(--accent-text); font-weight: 600; }
   .claim {
     font-size: var(--step-3);
     max-width: 22ch;
@@ -115,15 +133,4 @@
   .note { display: flex; flex-direction: column; gap: 0.15rem; padding-bottom: 2.75rem; max-width: 8rem; }
   .note p { line-height: 1.2; }
   figcaption { margin-top: 0.75rem; max-width: 34ch; font-size: var(--step--1); color: var(--ink-2); }
-  .close { border-top: 1px solid var(--rule); padding-top: 1.5rem; }
-  .close h2 { font: 600 var(--step-0) var(--sans); margin-bottom: 0.5rem; }
-  .close ul { list-style: none; margin: 0; padding: 0; }
-  .close li {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem 1.5rem; align-items: baseline;
-    padding: 0.85rem 0; border-bottom: 1px solid var(--rule);
-  }
-  @media (min-width: 720px) { .close li { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr); } }
-  .close a { font-family: var(--serif); font-size: var(--step-1); color: var(--ink); text-decoration: none; }
-  .close a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
-  .chords { font-size: var(--step--1); }
 </style>

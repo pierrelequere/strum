@@ -4,7 +4,7 @@ import { writable } from 'svelte/store';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, ''); // '' ou '/koa'
 
 export interface Route {
-  name: 'home' | 'accords' | 'chansons' | 'chanson' | 'catalogue' | 'lecteur' | 'bases' | 'importer' | 'exercices' | 'outils' | 'progres' | 'reglages' | 'notfound';
+  name: 'home' | 'accords' | 'chansons' | 'chanson' | 'catalogue' | 'lecteur' | 'bases' | 'cours' | 'importer' | 'exercices' | 'outils' | 'progres' | 'reglages' | 'notfound';
   params: Record<string, string>;
   query: URLSearchParams;
   path: string;
@@ -19,6 +19,7 @@ function match(pathname: string, search: string): Route {
   if (seg.length === 0) return r('home');
   if (seg.length === 2 && seg[0] === 'chanson') return r('chanson', { id: seg[1] });
   if (seg.length === 1 && seg[0] === 'studio') return r('lecteur'); // ancienne adresse
+  if (seg[0] === 'cours' && seg.length <= 2) return r('cours', { id: seg[1] ?? '' });
   if (seg.length === 1 && ['accords', 'chansons', 'catalogue', 'lecteur', 'bases', 'importer', 'exercices', 'outils', 'progres', 'reglages'].includes(seg[0])) {
     return r(seg[0] as Route['name']);
   }

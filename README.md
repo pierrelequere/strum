@@ -107,6 +107,10 @@ Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : 
 
 `/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.
 
+### « Envoyer à Koa » (bouton des favoris)
+
+`/importer` donne un bouton à glisser dans la barre de favoris. Sur la page d'une chanson (accords et paroles, sur n'importe quel site), un clic envoie le texte de la page à Koa dans l'adresse (partie après `#`, jamais transmise à un serveur). `src/pages/Importer.svelte` en extrait **seulement les accords** et les parties (`src/lib/paste.ts`), jette les paroles, devine le titre et l'artiste, puis enregistre la grille **sur l'appareil**, pour l'usage personnel de la personne, ou la joue sans l'enregistrer. La fiche de la chanson renvoie vers les paroles sur Genius, Musixmatch et Paroles.net. Rien n'est partagé ni publié.
+
 ### Bibliothèque Guitar Pro (747 morceaux, ukulélé et guitare)
 
 `public/bibliotheque/` : un fichier `.gp3` par grille d'accords, avec deux pistes (ukulélé GCEA, guitare EADGBE), un diagramme à chaque changement d'accord, une rythmique grattée (bas, bas-haut, haut, bas-haut, avec le sens des coups), le tempo et les parties (Intro, Couplet, Refrain…) en repères. Les grilles viennent du McGill Billboard Project (739, licence CC0) et des 8 chansons du domaine public de Koa : **ni mélodie ni paroles**, donc aucun droit à demander.

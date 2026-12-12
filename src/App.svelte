@@ -9,6 +9,7 @@
   import Songs from './pages/Songs.svelte';
   import Lecteur from './pages/Lecteur.svelte';
   import Bases from './pages/Bases.svelte';
+  import Importer from './pages/Importer.svelte';
   import Catalog from './pages/Catalog.svelte';
   import SongPage from './pages/SongPage.svelte';
   import Exercises from './pages/Exercises.svelte';
@@ -25,6 +26,7 @@
     chanson: SongPage,
     lecteur: Lecteur,
     bases: Bases,
+    importer: Importer,
     catalogue: Catalog,
     exercices: Exercises,
     outils: Tools,
@@ -40,7 +42,7 @@
   ];
   const titles: Record<string, string> = {
     home: 'Koa — ukulélé et guitare, chanson après chanson',
-    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', lecteur: 'Lecteur · Koa', bases: 'Les bases · Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
+    accords: 'Accords · Koa', chansons: 'Chansons · Koa', chanson: 'Chanson · Koa', lecteur: 'Lecteur · Koa', bases: 'Les bases · Koa', importer: 'Envoyer à Koa', catalogue: 'Catalogue · Koa', exercices: 'Exercices · Koa',
     outils: 'Outils · Koa', progres: 'Progrès · Koa', reglages: 'Réglages · Koa', notfound: 'Page introuvable · Koa'
   };
 

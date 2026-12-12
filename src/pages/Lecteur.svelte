@@ -7,7 +7,7 @@
   import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, restoreScoreFile, ACCEPTED, isAudio, tempFiles, addTempFile, removeTempFile, isTempFile, type ScoreFile } from '../lib/scores';
   import { extractChords, QUARTER, type ChordTrack } from '../lib/gpchords';
   import { instrument } from '../lib/stores';
-  import { route } from '../lib/router';
+  import { route, href } from '../lib/router';
 
   // ── Bibliothèque Guitar Pro (grilles du domaine public, pistes ukulélé et guitare) ──
   type LibEntry = [id: string, title: string, artist: string, year: number | null, pd: number];
@@ -201,6 +201,7 @@
         </ul>
         {#if !libQuery && libCount}<p class="small muted">Tape un titre ou un artiste pour chercher parmi toutes les chansons.</p>{/if}
       </div>
+      <a class="small sendlink" href={href('/importer')}>♪ Récupérer les accords d'une page web en un clic</a>
       <label class="btn filepick">
         Ouvrir une chanson ou un fichier
         <input type="file" accept={ACCEPTED} onchange={onFile} />
@@ -349,6 +350,7 @@
   .libres { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
   .libres .item { width: 100%; }
   .libres .none { padding: 0.5rem 0.25rem; }
+  .sendlink { justify-self: start; }
   .sub { font: 600 var(--step--1) var(--sans); margin-top: 0.5rem; }
   .temp .item .t { font-style: italic; }
   .tag-temp { border-left: 3px solid var(--rule-strong); padding-left: 0.6rem; color: var(--ink-2); }

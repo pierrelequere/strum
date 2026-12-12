@@ -226,6 +226,7 @@
             <summary>{mine.has(songKey(s)) ? 'Refaire ma grille' : 'Jouer les accords dans Koa : colle-les ici'}</summary>
             <p class="small muted">
               Ouvre les accords sur un site ci-dessous, sélectionne tout et colle ici (ou tape-les : « Am F C G »).
+              Sur ordinateur, encore plus simple : le bouton <a href={href('/importer')} onclick={close}>« Envoyer à Koa »</a>.
               Koa ne garde que les accords, jamais les paroles, et seulement sur ton appareil.
             </p>
             <textarea rows="5" bind:value={pasteText} placeholder={'Intro : Am F C G\nCouplet\nAm   F   C   G\nRefrain\nF G C Am'} aria-label="Accords à coller"></textarea>

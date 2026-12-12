@@ -51,7 +51,9 @@ export function extractChords(text: string): PastedGrid {
     // Titre de partie : « [Refrain] », « Couplet 2 : », « Chorus »
     const head = line.replace(/^[[(]|[\])]:?$|:$/g, '').trim();
     const sec = SECTIONS.find(([re]) => re.test(head));
-    if (sec && head.length <= 24 && !/\[[A-G]/.test(line)) {
+    // un en-tête de partie, pas un accord entre crochets comme « [C] » ou « [Am7] »
+    const bracketChord = [...line.matchAll(/\[([^\]]+)\]/g)].some((m) => !!asChord(m[1]));
+    if (sec && head.length <= 24 && !bracketChord) {
       section(sec[1]);
       // « Refrain : C G Am F » sur la même ligne
       const after = line.split(':').slice(1).join(':');

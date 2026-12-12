@@ -67,7 +67,11 @@ export default defineConfig({
         globIgnores: ['**/font/Bravura.svg', '**/soundfont/sonivox.sf3'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
-        cleanupOutdatedCaches: true
+        cleanupOutdatedCaches: true,
+        // Le modèle d'accords (5,7 Mo) n'est pas préchargé : il est gardé en cache à sa première utilisation.
+        runtimeCaching: [
+          { urlPattern: ({ url }) => url.pathname.includes('/models/'), handler: 'CacheFirst', options: { cacheName: 'koa-modeles', expiration: { maxEntries: 4 } } }
+        ]
       }
     })
   ],

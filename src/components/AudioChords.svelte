@@ -11,7 +11,7 @@
 
   let { id, name, data, temporary = false }: { id: string; name: string; data: ArrayBuffer; temporary?: boolean } = $props();
 
-  const VERSION = 1; // à augmenter si l'analyse change
+  const VERSION = 2; // 2 : accords par le modèle d'IA BTC
   let detection = $state<Detection | null>(null);
   let progress = $state(0);
   let step = $state('Lecture du fichier…');
@@ -37,7 +37,7 @@
       src.connect(off.destination);
       src.start();
       const mono = (await off.startRendering()).getChannelData(0);
-      step = 'Écoute des accords…';
+      step = 'Écoute des accords par l’IA… (la première fois, Koa télécharge son modèle : 6 Mo)';
       const d = await detectChords(mono, ANALYSIS_RATE, (p) => (progress = p));
       detection = d;
       if (!temporary) void kvSet('analysis:' + id, { v: VERSION, d: $state.snapshot(d) });
@@ -138,7 +138,7 @@
   </div>
 
   <p class="small note">
-    Accords trouvés à l'écoute, environ {detection.bpm} temps par minute. Ils sont fiables pour les chansons
+    Accords trouvés à l'écoute{(detection as Detection & { engine?: string }).engine === 'ia' ? ' par l’IA (modèle BTC)' : ''}, environ {detection.bpm} temps par minute. Ils sont fiables pour les chansons
     simples (guitare et voix) mais restent à vérifier à l'oreille : touche un accord de la frise pour réécouter ce passage.
   </p>
   <div class="row">

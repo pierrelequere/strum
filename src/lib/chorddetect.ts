@@ -5,7 +5,8 @@
 //    puis on lisse avec Viterbi pour éviter les changements parasites.
 // 4. Une grille en mesures de 4 temps, avec le premier temps placé là où les accords changent le plus.
 
-export const ANALYSIS_RATE = 11025;
+export const ANALYSIS_RATE = 22050; // fréquence demandée par le modèle d'IA (BTC)
+const CLASSIC_RATE = 11025; // fréquence de l'analyse classique (tempo, temps, et secours)
 /** Réglages (exposés pour les tests). */
 export const OPTS = { bassW: 0.3, compress: 0, change: 0.09, seventh: 0.035, floor: false, tempoComb: true, refine: true };
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -222,8 +223,8 @@ function cos(a: Float32Array, b: Float32Array): number {
   return s;
 }
 
-/** Analyse un signal mono déjà rééchantillonné. `progress` reçoit une valeur de 0 à 1. */
-export async function detectChords(x: Float32Array, sr = ANALYSIS_RATE, progress: (p: number) => void = () => {}): Promise<Detection> {
+/** Analyse classique (modèles d'accords et Viterbi) : sert pour le tempo et en secours. */
+export async function detectChordsClassic(x: Float32Array, sr = CLASSIC_RATE, progress: (p: number) => void = () => {}): Promise<Detection> {
   const duration = x.length / sr;
   const spec = await chromagram(x, sr, progress);
   const bt = await beats(x, sr, progress);
@@ -377,4 +378,108 @@ export async function instantChord(x: Float32Array, sr: number): Promise<string>
     if (s > top) { top = s; best = m.name; }
   }
   return best;
+}
+
+// ── Le modèle d'IA BTC ──────────────────────────────────────────────
+const BTC_ROOT: Record<string, string> = { C: 'C', 'C#': 'C#', D: 'D', 'D#': 'Eb', E: 'E', F: 'F', 'F#': 'F#', G: 'G', 'G#': 'Ab', A: 'A', 'A#': 'Bb', B: 'B' };
+const BTC_QUAL: Record<string, string> = {
+  maj: '', min: 'm', '7': '7', min7: 'm7', maj7: 'maj7', sus4: 'sus4', sus2: 'sus2', dim: 'dim', dim7: 'dim7',
+  hdim7: 'm7b5', aug: 'aug', min6: 'm6', maj6: '6', minmaj7: 'm'
+};
+const ROOTS_BTC = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const QUAL_BTC = ['min', 'maj', 'dim', 'aug', 'min6', 'maj6', 'min7', 'minmaj7', 'maj7', '7', 'dim7', 'hdim7', 'sus2', 'sus4'];
+/** Nom Koa d'une classe du modèle (0 à 169). « N » : pas d'accord ; 168 (inconnu) : null. */
+export function btcName(i: number): string | null {
+  if (i === 169) return 'N';
+  if (i >= 168) return null;
+  return BTC_ROOT[ROOTS_BTC[Math.floor(i / 14)]] + BTC_QUAL[QUAL_BTC[i % 14]];
+}
+
+export type Recognizer = (x22050: Float32Array, progress: (p: number) => void) => Promise<{ labels: Uint8Array; unit: number }>;
+let recognizer: Recognizer | null = null;
+/** Le modèle à utiliser (le worker dans le navigateur ; injecté dans les tests). */
+export function setRecognizer(r: Recognizer | null): void {
+  recognizer = r;
+}
+
+/** Segments d'accords à partir des trames, sans les accords trop brefs (moins de ~0,45 s). */
+function segments(labels: Uint8Array, unit: number): { time: number; name: string }[] {
+  const names: string[] = [];
+  let last = 'N';
+  for (const l of labels) names.push((last = btcName(l) ?? last));
+  let segs: { start: number; len: number; name: string }[] = [];
+  names.forEach((n, i) => {
+    const s = segs[segs.length - 1];
+    if (s && s.name === n) s.len++;
+    else segs.push({ start: i, len: 1, name: n });
+  });
+  const MIN = 5;
+  for (;;) {
+    let k = -1;
+    for (let i = 0; i < segs.length; i++) if (segs[i].len < MIN && (k < 0 || segs[i].len < segs[k].len)) k = i;
+    if (k < 0 || segs.length < 2) break;
+    const prev = segs[k - 1], next = segs[k + 1];
+    const into = !prev ? next : !next ? prev : prev.len >= next.len ? prev : next;
+    if (into === prev) prev.len += segs[k].len;
+    else { next.start = segs[k].start; next.len += segs[k].len; }
+    segs.splice(k, 1);
+    // refusionner deux voisins devenus identiques
+    segs = segs.reduce<typeof segs>((acc, s2) => {
+      const a = acc[acc.length - 1];
+      if (a && a.name === s2.name) a.len += s2.len;
+      else acc.push({ ...s2 });
+      return acc;
+    }, []);
+  }
+  return segs.map((s2) => ({ time: s2.start * unit, name: s2.name }));
+}
+
+function decimate2(x: Float32Array): Float32Array {
+  const y = new Float32Array(Math.floor(x.length / 2));
+  for (let i = 0; i < y.length; i++) y[i] = 0.5 * (x[2 * i] + x[2 * i + 1]);
+  return y;
+}
+
+/**
+ * Analyse un signal mono à 22 050 Hz : tempo et temps par l'analyse classique, accords par le modèle d'IA BTC.
+ * Si le modèle n'est pas disponible (hors connexion la première fois…), l'analyse classique prend le relais.
+ */
+export async function detectChords(x: Float32Array, sr = ANALYSIS_RATE, progress: (p: number) => void = () => {}): Promise<Detection & { engine: 'ia' | 'classique' }> {
+  const low = sr === ANALYSIS_RATE ? decimate2(x) : x;
+  const classic = await detectChordsClassic(low, sr === ANALYSIS_RATE ? CLASSIC_RATE : sr, (p) => progress(p * 0.2));
+  if (!recognizer || sr !== ANALYSIS_RATE) return { ...classic, engine: 'classique' };
+  let fr: { labels: Uint8Array; unit: number };
+  try {
+    fr = await recognizer(x, (p) => progress(0.2 + 0.8 * p));
+  } catch (e) {
+    console.warn('Modèle d’accords indisponible, analyse classique :', e);
+    return { ...classic, engine: 'classique' };
+  }
+  const segs = segments(fr.labels, fr.unit);
+  const { beat, firstBeat } = classic;
+  const barOf = (t: number) => Math.max(1, Math.floor((t - firstBeat) / (beat * 4)) + 1);
+  const chords: DetectedChord[] = segs.map((g) => ({ time: g.time, name: g.name, bar: barOf(g.time) }));
+  // Mesures : l'accord le plus présent sur chaque demi-mesure
+  const nameAt = (t: number) => {
+    let n = 'N';
+    for (const g of segs) { if (g.time <= t) n = g.name; else break; }
+    return n;
+  };
+  const halfBar = (t0: number) => {
+    const count = new Map<string, number>();
+    for (let k = 0; k < 8; k++) {
+      const n = nameAt(t0 + (k + 0.5) * (beat / 4));
+      count.set(n, (count.get(n) ?? 0) + (n === 'N' ? 0.5 : 1));
+    }
+    return [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  };
+  const bars: string[][] = [];
+  for (let t = firstBeat; t < classic.duration; t += beat * 4) {
+    const h1 = halfBar(t), h2 = halfBar(t + beat * 2);
+    bars.push(h1 === h2 || h2 === 'N' ? [h1] : h1 === 'N' ? [h2] : [h1, h2]);
+  }
+  while (bars.length && bars[0].every((c) => c === 'N')) bars.shift();
+  while (bars.length && bars[bars.length - 1].every((c) => c === 'N')) bars.pop();
+  progress(1);
+  return { ...classic, chords, bars, engine: 'ia' };
 }

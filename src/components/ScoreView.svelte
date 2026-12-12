@@ -9,9 +9,11 @@
     source,
     onscore,
     ontick,
-    onplaying
+    onplaying,
+    preferTrack
   }: {
     source: ScoreSource;
+    preferTrack?: (names: string[]) => number;
     onscore?: (score: model.Score) => void;
     ontick?: (tick: number) => void;
     onplaying?: (playing: boolean) => void;
@@ -67,6 +69,9 @@
       api.scoreLoaded.on((score) => {
         tracks = score.tracks.map((t, i) => ({ index: i, name: t.name || `Piste ${i + 1}` }));
         track = 0;
+        // Afficher d'abord la piste de l'instrument choisi (ukulélé ou guitare), s'il y en a une.
+        const want = preferTrack?.(tracks.map((t) => t.name)) ?? 0;
+        if (want > 0 && want < score.tracks.length) setTimeout(() => pickTrack(want), 0);
         meta = [score.title, score.artist].filter(Boolean).join(' — ');
         error = '';
         onscore?.(score);

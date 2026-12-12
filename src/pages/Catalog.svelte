@@ -210,6 +210,9 @@
         <h3 id="sh-chords" class="kicker">Voir les accords</h3>
         {#if s.grid}
           <a class="btn big-play" href={href('/chanson/' + s.grid)} onclick={close}>♪ Jouer les accords dans Koa</a>
+          {#if s.grid.startsWith('bb-')}
+            <a class="btn-quiet big-play" href={href('/lecteur?bib=' + s.grid)} onclick={close}>Ouvrir en Guitar Pro (ukulélé et guitare)</a>
+          {/if}
           <p class="small muted">
             {s.grid.startsWith('bb-') ? 'Grille transcrite par des musicologues (McGill Billboard Project, domaine public), simplifiée pour débuter.' : 'Grille Koa, sans paroles.'}
             Diagrammes, défilement au tempo, transposition dans une tonalité facile.
@@ -255,8 +258,7 @@
         </ul>
         <p class="small muted hint">
           Tu ne connais pas un accord ? Cherche-le dans <a href={href('/accords')} onclick={close}>Accords</a>.
-          Tu as une vidéo YouTube ou un MP3 de la chanson ? Colle le lien ou ouvre le fichier dans le
-          <a href={href('/lecteur')} onclick={close}>Lecteur</a> : Koa l'écoute et trouve les accords.
+          Tu as la chanson en MP3 ? Ouvre-la dans le <a href={href('/lecteur')} onclick={close}>Lecteur</a> : Koa l'écoute et trouve les accords.
         </p>
       </section>
 

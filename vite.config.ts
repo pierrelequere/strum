@@ -64,13 +64,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,cho,webmanifest,json,sf2,gp3}'],
-        globIgnores: ['**/font/Bravura.svg', '**/soundfont/sonivox.sf3'],
+        globIgnores: ['**/font/Bravura.svg', '**/soundfont/sonivox.sf3', '**/bibliotheque/*.gp3'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
         // Le modèle d'accords (5,7 Mo) n'est pas préchargé : il est gardé en cache à sa première utilisation.
         runtimeCaching: [
-          { urlPattern: ({ url }) => url.pathname.includes('/models/'), handler: 'CacheFirst', options: { cacheName: 'koa-modeles', expiration: { maxEntries: 4 } } }
+          { urlPattern: ({ url }) => url.pathname.includes('/models/'), handler: 'CacheFirst', options: { cacheName: 'koa-modeles', expiration: { maxEntries: 4 } } },
+          // Bibliothèque Guitar Pro : chaque morceau ouvert reste disponible hors ligne
+          { urlPattern: ({ url }) => url.pathname.includes('/bibliotheque/') && url.pathname.endsWith('.gp3'), handler: 'CacheFirst', options: { cacheName: 'koa-bibliotheque', expiration: { maxEntries: 200 } } }
         ]
       }
     })

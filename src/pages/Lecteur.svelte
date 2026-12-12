@@ -4,42 +4,65 @@
   import ScoreView from '../components/ScoreView.svelte';
   import ChordFollow from '../components/ChordFollow.svelte';
   import AudioChords from '../components/AudioChords.svelte';
-  import YouTubeChords from '../components/YouTubeChords.svelte';
-  import { videoId, videos, tempVideos, removeVideo, saveVideo, videosReady } from '../lib/youtube';
   import { scoreFiles, scoresReady, addScoreFile, readScoreFile, removeScoreFile, restoreScoreFile, ACCEPTED, isAudio, tempFiles, addTempFile, removeTempFile, isTempFile, type ScoreFile } from '../lib/scores';
   import { extractChords, QUARTER, type ChordTrack } from '../lib/gpchords';
   import { instrument } from '../lib/stores';
+  import { route } from '../lib/router';
+
+  // ── Bibliothèque Guitar Pro (grilles du domaine public, pistes ukulélé et guitare) ──
+  type LibEntry = [id: string, title: string, artist: string, year: number | null, pd: number];
+  const BIB = import.meta.env.BASE_URL + 'bibliotheque/';
+  let library = $state<LibEntry[]>([]);
+  let libQuery = $state('');
+  let libError = $state('');
+  let libBusy = $state('');
+  const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const libResults = $derived.by(() => {
+    const words = fold(libQuery).split(/\s+/).filter(Boolean);
+    const list = words.length
+      ? library.filter((e) => words.every((w) => fold(`${e[1]} ${e[2]} ${e[3] ?? ''}`).includes(w)))
+      : library.filter((e) => e[4]); // sans recherche : les chansons du domaine public
+    return list.slice(0, 12);
+  });
+  const libCount = $derived(library.length);
+  fetch(BIB + 'index.json')
+    .then((r) => (r.ok ? r.json() : []))
+    .then((l: LibEntry[]) => {
+      library = l;
+      const want = $route.query.get('bib');
+      const hit = want ? l.find((e) => e[0] === want) : null;
+      if (hit) void openLibrary(hit);
+    })
+    .catch(() => (libError = 'La bibliothèque n’a pas pu être chargée.'));
+  async function openLibrary(e: LibEntry) {
+    libError = '';
+    const name = `${e[1]} - ${e[2]}.gp3`;
+    const existing = $tempFiles.find((t) => t.entry.name === name);
+    if (existing) return openFile(existing.entry);
+    libBusy = e[0];
+    try {
+      const r = await fetch(BIB + e[0] + '.gp3');
+      if (!r.ok) throw new Error();
+      await openFile(await addTempFile(new File([await r.blob()], name)));
+    } catch {
+      libError = 'Ce morceau n’a pas pu être ouvert. Vérifie ta connexion.';
+    } finally {
+      libBusy = '';
+    }
+  }
+  /** La piste à afficher d'abord : celle de l'instrument choisi en haut de la page. */
+  const preferTrack = (names: string[]) => {
+    const re = $instrument === 'guitar' ? /guit/i : /uku/i;
+    const i = names.findIndex((n) => re.test(n));
+    return i < 0 ? 0 : i;
+  };
+  const libFileOf = (name: string) => library.find((e) => `${e[1]} - ${e[2]}.gp3` === name);
 
   const EXAMPLE = 'Au clair de la lune.gp3';
   void scoresReady;
 
   let file = $state<{ entry: ScoreFile; data: ArrayBuffer } | null>(null);
-  void videosReady;
 
-  // ── YouTube ───────────────────────────────────────────────────────
-  let ytInput = $state('');
-  let ytTemp = $state(false);
-  let ytError = $state('');
-  let video = $state<{ id: string; temporary: boolean } | null>(null);
-  async function openVideo(id: string, temporary: boolean) {
-    file = null;
-    video = { id, temporary };
-    await tick();
-    document.getElementById('lecture')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-  function submitVideo(e: Event) {
-    e.preventDefault();
-    const id = videoId(ytInput);
-    if (!id) { ytError = 'Ce n’est pas un lien YouTube. Exemple : https://www.youtube.com/watch?v=…'; return; }
-    ytError = '';
-    ytInput = '';
-    void openVideo(id, ytTemp);
-  }
-  function deleteVideo(id: string) {
-    if (video?.id === id) video = null;
-    const v = removeVideo(id);
-    if (v) offerUndo(`« ${v.title} » retirée.`, async () => saveVideo(v));
-  }
   let fileError = $state('');
   let view = $state<ScoreView>();
 
@@ -75,7 +98,6 @@
     chords = { events: [], source: 'none' };
     analysed = false;
     pos = 0;
-    video = null;
     file = { entry, data };
     await tick();
     document.getElementById('lecture')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -146,8 +168,8 @@
   <header class="page-head">
     <h1>Lecteur</h1>
     <p class="lede">
-      Colle le lien d'une vidéo YouTube, ou ouvre une chanson en MP3 : Koa l'écoute et trouve ses accords. Ou ouvre
-      un fichier Guitar Pro ou MusicXML. Pendant la musique, Koa te montre l'accord à jouer maintenant et le suivant : tu n'as qu'à suivre.
+      Choisis une chanson dans la bibliothèque, ouvre un fichier Guitar Pro, ou une chanson en MP3 : Koa l'écoute
+      et trouve ses accords. Pendant la musique, Koa te montre l'accord à jouer maintenant et le suivant : tu n'as qu'à suivre.
     </p>
   </header>
 
@@ -159,16 +181,26 @@
           <button class="mini" onclick={() => (manage ? endManage() : (manage = true))} aria-pressed={manage}>{manage ? 'Terminé' : 'Gérer'}</button>
         {/if}
       </div>
-      <form class="ytform" onsubmit={submitVideo}>
+      <div class="lib" role="search">
         <label class="f">
-          <span class="kicker">Lien d'une vidéo YouTube</span>
-          <input type="text" inputmode="url" spellcheck="false" bind:value={ytInput} placeholder="https://youtu.be/…" autocomplete="off" />
+          <span class="kicker">Bibliothèque{libCount ? ` · ${libCount} chansons` : ''}</span>
+          <input type="search" bind:value={libQuery} placeholder="Titre ou artiste (Beatles, Elvis…)" autocomplete="off" />
         </label>
-        <label class="check small"><input type="checkbox" bind:checked={ytTemp} /> Sans garder</label>
-        <button class="btn" type="submit">Trouver les accords</button>
-        {#if ytError}<p class="small warn" role="alert">{ytError}</p>{/if}
-      </form>
-      <p class="or small muted">ou</p>
+        {#if libError}<p class="small warn" role="alert">{libError}</p>{/if}
+        <ul class="libres">
+          {#each libResults as e (e[0])}
+            <li>
+              <button class="item" onclick={() => openLibrary(e)} disabled={libBusy === e[0]} aria-current={file?.entry.name === `${e[1]} - ${e[2]}.gp3`}>
+                <span class="t">{e[1]}</span>
+                <span class="small muted">{e[2]}{e[3] ? ` · ${e[3]}` : ''}{libBusy === e[0] ? ' · ouverture…' : ''}</span>
+              </button>
+            </li>
+          {:else}
+            {#if libQuery}<li class="small muted none">Rien trouvé. Essaie un autre mot, ou le nom de l'artiste.</li>{/if}
+          {/each}
+        </ul>
+        {#if !libQuery && libCount}<p class="small muted">Tape un titre ou un artiste pour chercher parmi toutes les chansons.</p>{/if}
+      </div>
       <label class="btn filepick">
         Ouvrir une chanson ou un fichier
         <input type="file" accept={ACCEPTED} onchange={onFile} />
@@ -197,29 +229,6 @@
         </div>
       {/if}
 
-      {#if $videos.length || $tempVideos.length}
-        <h3 class="sub">Mes vidéos</h3>
-        <ul>
-          {#each $tempVideos.filter((t) => !$videos.some((v) => v.id === t.id)) as v (v.id)}
-            <li class="fileitem temp">
-              <button class="item" aria-current={video?.id === v.id} onclick={() => openVideo(v.id, true)}>
-                <span class="t">{v.title}</span>
-                <span class="small muted">YouTube · temporaire</span>
-              </button>
-              <button class="mini del" onclick={() => { if (video?.id === v.id) video = null; tempVideos.update((l) => l.filter((x) => x.id !== v.id)); }} aria-label="Fermer {v.title}" title="Fermer">×</button>
-            </li>
-          {/each}
-          {#each $videos as v (v.id)}
-            <li class="fileitem">
-              <button class="item" aria-current={video?.id === v.id} onclick={() => openVideo(v.id, false)}>
-                <span class="t">{v.title}</span>
-                <span class="small muted">YouTube · {v.chords.filter((c) => c.name !== 'N').length} accords</span>
-              </button>
-              <button class="mini del" onclick={() => deleteVideo(v.id)} aria-label="Retirer {v.title}" title="Retirer">×</button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
       {#if $tempFiles.length}
         <h3 class="sub">Pour cette séance <span class="small muted">(pas gardés)</span></h3>
         <ul>
@@ -256,17 +265,16 @@
       </p>
     </aside>
 
-    {#if video}
-      <section class="main" id="lecture" aria-label="Vidéo YouTube">
-        {#if video.temporary}<p class="small tag-temp">Vidéo temporaire : les accords trouvés disparaîtront quand tu fermeras Koa.</p>{/if}
-        {#key video.id}
-          <YouTubeChords id={video.id} temporary={video.temporary} />
-        {/key}
-      </section>
-    {:else if file}
+    {#if file}
       <section class="main" id="lecture" aria-label="Lecture de {file.entry.name}">
         <h2 class="fname">{file.entry.name.replace(/\.[^.]+$/, '')}</h2>
-        {#if isTempFile(file.entry.id)}<p class="small tag-temp">Morceau temporaire : il n'est pas enregistré et disparaîtra quand tu fermeras Koa.</p>{/if}
+        {#if libFileOf(file.entry.name)}
+          {@const e = libFileOf(file.entry.name)!}
+          <p class="small muted">
+            {e[2]}{e[3] ? ` · ${e[3]}` : ''} · grille d'accords {e[0].startsWith('bb-') ? 'du McGill Billboard Project (domaine public)' : 'du domaine public'}, sans mélodie ni paroles : joue-la en écoutant la chanson.
+            <a href="{BIB}{e[0]}.gp3" download="{e[1]} - {e[2]}.gp3">Télécharger le .gp3</a>
+          </p>
+        {:else if isTempFile(file.entry.id)}<p class="small tag-temp">Morceau temporaire : il n'est pas enregistré et disparaîtra quand tu fermeras Koa.</p>{/if}
 
         {#if isAudio(file.entry.name)}
           {#key file.entry.id}
@@ -291,13 +299,14 @@
             onscore={onScore}
             ontick={(t) => (pos = t)}
             onplaying={(p) => (playing = p)}
+            {preferTrack}
           />
         {/key}
         {/if}
       </section>
     {:else}
       <section class="empty">
-        <p class="hand big">colle un lien YouTube, ouvre un MP3, ou essaie l'exemple</p>
+        <p class="hand big">choisis une chanson dans la bibliothèque, ou ouvre un fichier</p>
         <button class="btn" onclick={openExample}>Essayer avec « Au clair de la lune »</button>
       </section>
     {/if}
@@ -335,10 +344,11 @@
   .danger-btn:not(:disabled) { border-color: var(--accent); color: var(--accent-text); }
   .pick { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
   .warn { color: var(--accent-text); }
-  .ytform { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--rule-strong); background: var(--paper); }
-  .f { display: grid; gap: 0.2rem; }
-  .check { display: inline-flex; gap: 0.4rem; align-items: center; min-height: 36px; }
-  .or { text-align: center; margin: -0.25rem 0; }
+  .lib { display: grid; gap: 0.4rem; padding: 0.75rem; border: 1px solid var(--rule-strong); background: var(--paper); }
+  .lib .f { display: grid; gap: 0.2rem; }
+  .libres { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+  .libres .item { width: 100%; }
+  .libres .none { padding: 0.5rem 0.25rem; }
   .sub { font: 600 var(--step--1) var(--sans); margin-top: 0.5rem; }
   .temp .item .t { font-style: italic; }
   .tag-temp { border-left: 3px solid var(--rule-strong); padding-left: 0.6rem; color: var(--ink-2); }

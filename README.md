@@ -10,7 +10,7 @@ Un sélecteur **Ukulélé / Guitare** en haut de chaque page change tout : diagr
 - **Exercices** : changement éclair (record par paire), rythmiques en flèches avec métronome visuel et sonore, quiz au diagramme ou à l'oreille.
 - **Outils** : accordeur au micro (G C E A ou E A D G B E, autocorrélation, aiguille SVG), métronome précis (planifié sur l'horloge audio), manche de 12 cases avec mode « trouve la note ».
 - **Les bases** : un cours express par instrument (notes, accords, fondamentale, rythme), avec des exemples à écouter.
-- **Lecteur** : colle un lien YouTube ou ouvre une chanson en MP3 (Koa l'écoute et trouve ses accords, sur l'appareil) ou un fichier Guitar Pro ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique, avec capodastre conseillé.
+- **Lecteur** : bibliothèque de 747 fichiers Guitar Pro (ukulélé et guitare), ou ouvre une chanson en MP3 (Koa l'écoute et trouve ses accords, sur l'appareil) ou un fichier Guitar Pro ; Koa montre l'accord à jouer maintenant et le suivant, au fil de la musique, avec capodastre conseillé.
 - **Progrès** : chemin dessiné à la main, chaque chanson apprise ouvre la suivante. Pas de points ni de badges.
 - **Thèmes** : Carnet (défaut), Nuit, Plage 1962. Mémorisés dans `localStorage`, `prefers-color-scheme` respecté au premier lancement.
 
@@ -107,26 +107,23 @@ Toutes sont du domaine public. *You Are My Sunshine* (1940) n'est pas incluse : 
 
 `/bases` (`src/pages/Bases.svelte`) : sept petites leçons qui suivent l'instrument choisi en haut de la page (ukulélé ou guitare) : l'instrument et ses cordes (à écouter), les notes (Do = C… et un manche cliquable sur les premières cases), lire un diagramme d'accord et une tablature, les accords et la fondamentale (majeur, mineur, septième, à écouter), le rythme (temps, mesure, durées, et trois rythmiques jouées avec le métronome), changer d'accord, et la suite.
 
+### Bibliothèque Guitar Pro (747 morceaux, ukulélé et guitare)
+
+`public/bibliotheque/` : un fichier `.gp3` par grille d'accords, avec deux pistes (ukulélé GCEA, guitare EADGBE), un diagramme à chaque changement d'accord, une rythmique grattée (bas, bas-haut, haut, bas-haut, avec le sens des coups), le tempo et les parties (Intro, Couplet, Refrain…) en repères. Les grilles viennent du McGill Billboard Project (739, licence CC0) et des 8 chansons du domaine public de Koa : **ni mélodie ni paroles**, donc aucun droit à demander.
+
+- Fabrication : `npx tsx scripts/bibliotheque/exporter.ts > /tmp/bibliotheque.json` (grilles et doigtés de Koa), puis `python3 scripts/bibliotheque/fabriquer_gp3.py /tmp/bibliotheque.json public/bibliotheque` (PyGuitarPro). `index.json` liste les morceaux.
+- Dans le Lecteur : recherche par titre ou artiste, ouverture en un clic sans enregistrer, piste de l'instrument choisi affichée d'abord, accord en cours et suivant pendant la lecture, téléchargement du `.gp3` (s'ouvre dans TuxGuitar et Guitar Pro). Depuis une fiche du catalogue : « Ouvrir en Guitar Pro », ou l'adresse `/lecteur?bib=bb-297`.
+- Les fichiers ne sont pas préchargés : chacun est gardé en cache quand on l'ouvre.
+
 ### Reconnaissance d'accords par IA (modèle BTC, sur l'appareil)
 
-Les accords des enregistrements (MP3, vidéos YouTube écoutées) sont reconnus par **BTC**, « A Bi-Directional Transformer for Musical Chord Recognition » (Jonggwon Park et al., ISMIR 2019, [licence MIT](public/models/BTC-LICENSE.txt)), version 170 accords. Il tourne **dans le navigateur**, dans un worker, sans serveur ni abonnement :
+Les accords des enregistrements (MP3, M4A…) sont reconnus par **BTC**, « A Bi-Directional Transformer for Musical Chord Recognition » (Jonggwon Park et al., ISMIR 2019, [licence MIT](public/models/BTC-LICENSE.txt)), version 170 accords. Il tourne **dans le navigateur**, dans un worker, sans serveur ni abonnement :
 
 - `public/models/btc-chords.bin` (poids en float16, 5,7 Mo) et `btc-chords.json` (formes, normalisation) : téléchargés à la première analyse puis gardés en cache (service worker, `CacheFirst`), jamais préchargés.
 - `src/lib/btc-core.ts` : spectre à Q constant identique à `librosa.cqt` (144 bandes, 24 par octave depuis Do1, pas de 2048 à 22 050 Hz, par tranches de 10 s), puis le transformeur (8 couches bidirectionnelles, 128 dimensions, fenêtres de 108 trames), écrits sans dépendance. `src/lib/btc.worker.ts` l'exécute hors de la page, `src/lib/btc.ts` dialogue avec lui.
 - `src/lib/chorddetect.ts` : `detectChords` garde l'analyse classique pour le tempo et les temps (et en secours si le modèle ne peut pas être chargé), prend les accords du modèle, supprime les accords de moins de 0,45 s et range la grille en mesures. Les noms sont ramenés à ceux de Koa (C:min7 → Cm7, A#:hdim7 → Bbm7b5…).
-- Vérifications : le JavaScript donne le même accord que la référence Python (librosa + numpy, `scripts/btc/reference_numpy.py`) sur 97 % des trames ; le passage en float16 ne change aucune trame. Sur les morceaux de test de grille connue, accord juste **97,8 %** du temps en moyenne (contre 94 % avec l'analyse classique) ; 96,6 % en écoutant une vidéo simulée. Environ 3 s pour une minute de musique.
+- Vérifications : le JavaScript donne le même accord que la référence Python (librosa + numpy, `scripts/btc/reference_numpy.py`) sur 97 % des trames ; le passage en float16 ne change aucune trame. Sur les morceaux de test de grille connue, accord juste **97,8 %** du temps en moyenne (contre 94 % avec l'analyse classique). Environ 3 s pour une minute de musique.
 - Les poids viennent du fichier `btc_model_large_voca.pt` du dépôt de l'auteur ; `scripts/btc/extraire_poids.py` les lit sans PyTorch, en refusant tout ce qui n'est pas un tableau de nombres.
-
-### Le Lecteur : les accords d'une vidéo YouTube
-
-On colle le lien d'une vidéo (watch, youtu.be, shorts, music…). La vidéo s'affiche dans le **lecteur officiel** (API IFrame, domaine youtube-nocookie). Koa **ne télécharge ni la vidéo ni son son** (ce que les conditions de YouTube interdisent, et qu'une page web ne peut pas faire) : il **écoute pendant la lecture**, une fois.
-
-- **Sur ordinateur** (Chrome, Edge) : « Écouter le son de cet onglet » utilise le partage d'écran du navigateur (`getDisplayMedia`, avec « Partager aussi l'audio »). Le son est propre et la vidéo reste audible.
-- **Sur téléphone**, ou au choix : par le micro (`getUserMedia`, sans annulation d'écho ni réduction de bruit).
-- Pendant l'écoute, l'accord entendu s'affiche en direct (`instantChord`, deux dernières secondes). À la fin de la vidéo (ou sur « Terminer »), `src/lib/livelisten.ts` analyse tout avec le moteur de `chorddetect.ts` : le son est découpé en passages continus (pause, saut ou changement de vitesse), chaque accord est daté **en temps de vidéo** en tenant compte de la vitesse de lecture, et un passage réécouté remplace l'ancien. Le temps de chaque morceau de son vient de l'horloge audio (le temps donné par le lecteur YouTube n'avance que par paliers) : le lecteur sert seulement à repérer une pause, un saut ou un changement de vitesse, et à recaler chaque passage (écart médian).
-- Ensuite, les accords défilent avec la vidéo (accord en cours, suivant, frise qui fait sauter la vidéo, capodastre conseillé, vitesse 50 à 100 %).
-- Koa garde seulement **le titre et les accords** (clé `videos`), jamais le son, qui reste en mémoire le temps de l'analyse. Avec « Sans garder », même les accords disparaissent à la fermeture. La grille peut être enregistrée dans « Les miennes », avec le lien de la vidéo.
-- Mesuré avec un lecteur simulé et un morceau de grille connue, capté en temps réel : accord juste 92 à 94 % du temps, à vitesse normale comme à 75 %.
 
 ### Le Lecteur : les accords d'une chanson à l'écoute
 

@@ -72,7 +72,7 @@
     error = '';
     try {
       const stream = await openStream(source);
-      listener = new Listener(() => player?.getCurrentTime() ?? 0, () => player?.getPlayerState() === PLAYING);
+      listener = new Listener(() => player?.getCurrentTime() ?? 0, () => player?.getPlayerState() === PLAYING, () => player?.getPlaybackRate?.() ?? 1);
       listener.start(stream, () => { if (listener?.active) void finish(); });
       listening = true;
       liveTimer = window.setInterval(async () => {

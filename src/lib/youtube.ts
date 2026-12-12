@@ -61,6 +61,7 @@ export interface YTPlayer {
   getDuration(): number;
   getPlayerState(): number;
   setPlaybackRate(r: number): void;
+  getPlaybackRate?(): number;
   getVideoData(): { title?: string; author?: string };
   destroy(): void;
 }

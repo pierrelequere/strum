@@ -31,7 +31,8 @@ export async function openStream(source: Source): Promise<MediaStream> {
   return stream;
 }
 
-interface Chunk { data: Float32Array; vt: number } // vt : temps de la vidéo au début du morceau
+// vt : temps de la vidéo au début du morceau ; run : passage continu (sans pause ni saut) ; rep : temps donné par le lecteur
+interface Chunk { data: Float32Array; vt: number; run: number; rate: number; rep: number }
 
 export class Listener {
   private ctx = audio();
@@ -45,9 +46,13 @@ export class Listener {
   heard = 0;
   level = 0;
 
+  private run: { id: number; next: number; rate: number } | null = null;
+  private runs = 0;
+
   constructor(
     private videoTime: () => number,
-    private isPlaying: () => boolean
+    private isPlaying: () => boolean,
+    private videoRate: () => number = () => 1
   ) {}
 
   start(stream: MediaStream, onEnded: () => void): void {
@@ -62,10 +67,20 @@ export class Listener {
       let s = 0;
       for (let i = 0; i < input.length; i += 16) s += input[i] * input[i];
       this.level = Math.sqrt(s / (input.length / 16));
-      if (!this.isPlaying()) return; // vidéo en pause : rien à garder
+      if (!this.isPlaying()) { this.run = null; return; } // vidéo en pause : rien à garder
       const copy = new Float32Array(input);
-      const vt = this.videoTime() - input.length / this.ctx.sampleRate;
-      this.chunks.push({ data: copy, vt });
+      // Le temps de la vidéo vient de l'horloge audio (précise) ; le lecteur, dont le temps avance par
+      // paliers, sert seulement à repérer un saut, une reprise ou un changement de vitesse.
+      const d = input.length / this.ctx.sampleRate;
+      const rate = this.videoRate() || 1;
+      const rep = this.videoTime();
+      const r = this.run;
+      if (!r || r.rate !== rate || Math.abs(rep - (r.next + d * rate)) > 1.5) {
+        this.run = { id: ++this.runs, next: rep - d * rate, rate };
+      }
+      const run = this.run!;
+      this.chunks.push({ data: copy, vt: run.next, run: run.id, rate, rep });
+      run.next += d * rate;
       this.recent.push(copy);
       const keep = Math.ceil((2.2 * this.ctx.sampleRate) / input.length);
       while (this.recent.length > keep) this.recent.shift();
@@ -106,19 +121,20 @@ export class Listener {
     const sr = this.ctx.sampleRate;
     const dur = 4096 / sr; // durée réelle d'un morceau capté
     if (this.chunks.length < 8) return { chords: [], bpm: 0, beat: 0.5 };
-    // Passages continus, dans l'ordre d'écoute
-    const segs: { chunks: Chunk[]; rate: number }[] = [];
+    // Passages continus (un par lecture sans pause ni saut), recalés sur le temps moyen donné par le lecteur.
+    const byRun = new Map<number, Chunk[]>();
     for (const c of this.chunks) {
-      const seg = segs[segs.length - 1];
-      const prev = seg?.chunks[seg.chunks.length - 1];
-      const d = prev ? c.vt - prev.vt : 0;
-      const rate = d / dur;
-      const ok = prev && rate > 0.2 && rate < 4.2 && (seg.chunks.length < 3 || Math.abs(rate - seg.rate) < 0.3 * seg.rate);
-      if (ok) {
-        seg.chunks.push(c);
-        const span = c.vt - seg.chunks[0].vt;
-        seg.rate = span / (dur * (seg.chunks.length - 1));
-      } else segs.push({ chunks: [c], rate: 1 });
+      const list = byRun.get(c.run) ?? [];
+      list.push(c);
+      byRun.set(c.run, list);
+    }
+    const segs: { chunks: Chunk[]; rate: number }[] = [];
+    for (const list of byRun.values()) {
+      const rate = list[0].rate;
+      // écart médian entre le temps donné par le lecteur (fin du morceau) et notre horloge
+      const gaps = list.map((c) => c.rep - (c.vt + dur * rate)).sort((x, y) => x - y);
+      const shift = gaps[Math.floor(gaps.length / 2)] ?? 0;
+      segs.push({ chunks: list.map((c) => ({ ...c, vt: c.vt + shift })), rate });
     }
     const usable = segs.filter((g) => g.chunks.length >= 8);
     const total = usable.reduce((n, g) => n + g.chunks.length, 0) || 1;
